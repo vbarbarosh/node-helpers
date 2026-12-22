@@ -9,7 +9,7 @@ const ignore = require('./ignore');
 const net = require('net');
 const os = require('os');
 
-// A heartbeat is this frame and nothing else; `echo PING` adds a newline
+// A heartbeat is this frame and nothing with it; `echo PING` adds a newline
 const PING = 'PING';
 const PING_MAX_BYTES = 64;
 

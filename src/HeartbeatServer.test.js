@@ -118,6 +118,30 @@ describe('HeartbeatServer', function () {
             await server.dispose();
         }
     });
+    it('should not look at what a client sends after its ping', async function () {
+        const server = new HeartbeatServer();
+        try {
+            let heartbeats = 0;
+            const warnings = [];
+            server.on('heartbeat', () => heartbeats++);
+            server.on('warning', v => warnings.push(v.message));
+            await fs_assert_file_socket(server.socket_path);
+            for (const data of ['X', 'PONG', 'PING', 'X'.repeat(60)]) {
+                await ping_and_send(server.socket_path, data);
+            }
+            // by its reply the server has read what the others sent
+            await ping_socket(server.socket_path);
+            assert.strictEqual(heartbeats, 5);
+            assert.deepStrictEqual(warnings, []);
+            await ping_and_send(server.socket_path, 'X'.repeat(61));
+            await wait_while(() => warnings.length === 0);
+            assert.strictEqual(heartbeats, 6);
+            assert.deepStrictEqual(warnings, ['Client floods. Bytes recieved: 65']);
+        }
+        finally {
+            await server.dispose();
+        }
+    });
     it('should not be kept alive by empty connections', async function () {
         const server = new HeartbeatServer(100);
         try {
@@ -211,6 +235,18 @@ describe('HeartbeatServer', function () {
         }
     });
 });
+
+// Sends a ping and, once the server has replied, `data` on the same connection
+async function ping_and_send(socket_path, data)
+{
+    // Half-open: by default the client would end as soon as the server does
+    const client = net.connect({path: socket_path, allowHalfOpen: true});
+    client.setTimeout(1000, () => client.destroy());
+    client.on('error', ignore);
+    client.once('data', () => client.end(data));
+    client.write('PING');
+    await new Promise(v => client.on('close', v));
+}
 
 function count_timers()
 {
