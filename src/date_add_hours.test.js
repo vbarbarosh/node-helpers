@@ -35,4 +35,12 @@ describe('date_add_hours', function () {
             assert.strictEqual(date.toISOString(), expected);
         });
     }
+
+    for (const hours of [undefined, NaN, Infinity, '5 hours', {}]) {
+        it(`should refuse ${hours} and leave the date alone`, function () {
+            const date = new Date('2026-07-06T12:00:00.000Z');
+            assert.throws(() => date_add_hours(date, hours), {message: 'The amount of time should be a finite number.'});
+            assert.strictEqual(date.toISOString(), '2026-07-06T12:00:00.000Z');
+        });
+    }
 });

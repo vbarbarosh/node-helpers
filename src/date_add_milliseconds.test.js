@@ -32,4 +32,12 @@ describe('date_add_milliseconds', function () {
             assert.strictEqual(date.toISOString(), expected);
         });
     }
+
+    for (const milliseconds of [undefined, NaN, Infinity, '5 milliseconds', {}]) {
+        it(`should refuse ${milliseconds} and leave the date alone`, function () {
+            const date = new Date('2026-07-06T12:00:00.000Z');
+            assert.throws(() => date_add_milliseconds(date, milliseconds), {message: 'The amount of time should be a finite number.'});
+            assert.strictEqual(date.toISOString(), '2026-07-06T12:00:00.000Z');
+        });
+    }
 });

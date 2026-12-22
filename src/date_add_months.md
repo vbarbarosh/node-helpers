@@ -1,6 +1,7 @@
 Adds `months` calendar months to a `Date`. **Mutates the passed `Date` in
-place and returns the same instance** (a falsy `months`, e.g. `0`, is a no-op).
-Negative values subtract.
+place and returns the same instance** (a falsy `months`, e.g. `0`, is a
+no-op). Negative values subtract. Throws when `months` is given and is no
+number.
 
 Unlike a bare `setMonth`, the day of month never overflows into the next
 month: when the target month is shorter, the date is clamped to its last day

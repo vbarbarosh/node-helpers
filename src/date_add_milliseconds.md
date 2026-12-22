@@ -1,4 +1,5 @@
 Adds `milliseconds` milliseconds to a `Date`: the instant moves by exactly
 that much, also when the clock is set back or forward in between. **Mutates
 the passed `Date` in place and returns the same instance** — clone first if
-the original must be preserved. Negative values subtract.
+the original must be preserved. Negative values subtract. Throws when
+`milliseconds` is no number, and leaves the date as it was.

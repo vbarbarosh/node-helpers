@@ -38,4 +38,12 @@ describe('date_add_months', function () {
             assert.strictEqual(format_date_ymd(d), expected, message);
         });
     });
+
+    for (const months of [Infinity, '5 months', {}]) {
+        it(`should refuse ${months} and leave the date alone`, function () {
+            const date = new Date('2026-07-06T12:00:00.000Z');
+            assert.throws(() => date_add_months(date, months), {message: 'The amount of months should be a finite number.'});
+            assert.strictEqual(date.toISOString(), '2026-07-06T12:00:00.000Z');
+        });
+    }
 });
