@@ -4,7 +4,8 @@ list: a `MULTI` transaction of `LRANGE queue 0 limit-1` plus
 list is empty.
 
 `limit` is a positive integer, as a number or as text; the promise rejects on
-anything else.
+anything else, and when Redis refuses, as it does for a key that is no
+list.
 
 Works with both legacy callback clients (redis@1–3, detected by the presence
 of a lowercase `lrange` method) and promise clients (redis@4–6); the tests run

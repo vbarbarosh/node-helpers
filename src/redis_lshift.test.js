@@ -41,6 +41,16 @@ describe('redis_lshift, limit', function () {
     }
 });
 
+describe('redis_lshift, refused', function () {
+    // redis@4.6.11 and before resolve with the error in the place of the items;
+    // the redis@4 tested above is newer, and rejects by itself
+    it('should reject when a client resolves with the error', async function () {
+        const refused = new Error('WRONGTYPE Operation against a key');
+        const multi = {LRANGE: () => multi, LTRIM: () => multi, exec: async () => [refused, refused]};
+        await assert.rejects(redis_lshift({multi: () => multi}, REDIS_QUEUE), {message: refused.message});
+    });
+});
+
 // Without a handler, a connection error (e.g. redis dying mid-test) is an
 // uncaught 'error' event: it kills the whole mocha process and gets
 // attributed to whatever unrelated test happens to be running.
@@ -76,6 +86,20 @@ async function test_1_2_3(redis)
         // as text: a limit read from the environment
         const others = await redis_lshift(r, REDIS_QUEUE, '3');
         assert.deepStrictEqual([actual, others], [expected.slice(0, 2), expected.slice(2)]);
+        // '1e1' is no integer to redis: the items came, and stayed in the list
+        await new Promise(function (resolve, reject) {
+            r.rpush(REDIS_QUEUE, ...expected, (e,v) => e ? reject(e) : resolve(v));
+        });
+        assert.deepStrictEqual(await redis_lshift(r, REDIS_QUEUE, '1e1'), expected);
+        assert.deepStrictEqual(await redis_lshift(r, REDIS_QUEUE), []);
+        // A key that is no list
+        await new Promise(function (resolve, reject) {
+            r.set(REDIS_QUEUE, 'text', (e,v) => e ? reject(e) : resolve(v));
+        });
+        await assert.rejects(redis_lshift(r, REDIS_QUEUE), /WRONGTYPE/);
+        await new Promise(function (resolve, reject) {
+            r.del(REDIS_QUEUE, (e,v) => e ? reject(e) : resolve(v));
+        });
     }
     finally {
         await r.quit();
@@ -95,6 +119,14 @@ async function test_4(redis)
         // as text: a limit read from the environment
         const others = await redis_lshift(r, REDIS_QUEUE, '3');
         assert.deepStrictEqual([actual, others], [expected.slice(0, 2), expected.slice(2)]);
+        // '1e1' is no integer to redis
+        await r.RPUSH(REDIS_QUEUE, expected);
+        assert.deepStrictEqual(await redis_lshift(r, REDIS_QUEUE, '1e1'), expected);
+        assert.deepStrictEqual(await redis_lshift(r, REDIS_QUEUE), []);
+        // A key that is no list
+        await r.SET(REDIS_QUEUE, 'text');
+        await assert.rejects(redis_lshift(r, REDIS_QUEUE), /2 commands failed/);
+        await r.DEL(REDIS_QUEUE);
     }
     finally {
         // quit() is deprecated in redis@5+ in favor of close()
