@@ -33,6 +33,7 @@ describe('crypto_decrypt_aes256', function () {
         assert.throws(() => crypto_decrypt_aes256('wrong', envelope), /authentication failed/);
     });
     it('should throw when any byte of the envelope is tampered with', function () {
+        this.timeout(20000); // ten keys are derived, slowly on purpose
         const envelope = crypto_encrypt_aes256('password', 'admin=false');
         // version, salt, nonce, tag, and ciphertext bytes
         [0, 1, 16, 17, 28, 29, 44, 45, envelope.length - 1].forEach(function (i) {

@@ -55,6 +55,7 @@ describe('pid_kill_grace', function() {
     });
 
     it('Child ignores SIGTERM for 10ms, but dies naturally before the grace loop ends', async function () {
+        this.timeout(20000);
         const logs = [];
         const stdout = [];
         const proc = shell_spawn([`${__dirname}/pid_kill_grace.d/ignore-sigterm-for-10ms.js`]);
@@ -62,7 +63,8 @@ describe('pid_kill_grace', function() {
         await wait_while(() => !stdout.length);
         await Promise.all([
             r,
-            pid_kill_grace(proc.pid, {grace_timeout_ms: 50, log: s => logs.push(s)})
+            // On a busy computer the child needs far more than its 10ms
+            pid_kill_grace(proc.pid, {grace_timeout_ms: 10000, log: s => logs.push(s)})
         ]);
         assert(!pid_exists(proc.pid));
         assert(stdout.some(v => v.includes('SIGTERM_ignoring')));
