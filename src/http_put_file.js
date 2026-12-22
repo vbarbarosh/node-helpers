@@ -1,9 +1,28 @@
 const fs = require('fs');
-const fs_size = require('./fs_size');
 const http = require('http');
 const https = require('https');
 
 async function http_put_file(url, file, options = {})
+{
+    // Opened once: a moment later there may be another file at this path
+    const handle = await fs.promises.open(file);
+    try {
+        const {size} = await handle.stat();
+        if (size === 0) {
+            // The files of /proc say 0 as well, and would be uploaded empty
+            const {bytesRead} = await handle.read(Buffer.alloc(1));
+            if (bytesRead) {
+                throw new Error(`The size of the file is 0, but it is not empty: ${file}`);
+            }
+        }
+        return await send(url, file, handle, size, options);
+    }
+    finally {
+        await handle.close();
+    }
+}
+
+function send(url, file, handle, total, options)
 {
     // <?xml version="1.0" encoding="UTF-8"?>
     // <Error>
@@ -14,7 +33,6 @@ async function http_put_file(url, file, options = {})
     //   <HostId>YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY</HostId>
     // </Error>
 
-    const total = await fs_size(file);
     return new Promise(function (resolve, reject) {
         const chunks = [];
         const request = (url.startsWith('http:') ? http : https).request(url, {method: 'PUT', headers: {...options.headers, 'Content-Length': total}}, function (response) {
@@ -37,7 +55,10 @@ async function http_put_file(url, file, options = {})
                 }
                 else {
                     reject(new Error(`${response.statusCode} ${response.statusMessage}\n\n${Buffer.concat(chunks).toString('utf8')}`));
-                    // A refusal may come before the whole file was sent
+                }
+                // The answer may come before the whole file was sent, and Node
+                // sends no more of it then
+                if (!request.writableFinished) {
                     request.destroy();
                 }
             });
@@ -53,9 +74,13 @@ async function http_put_file(url, file, options = {})
                 prev = ready;
             });
         }
+        if (total === 0) {
+            request.end();
+            return;
+        }
         // The file may change meanwhile. A server takes what comes after `total`
         // bytes for the next request, and waits for ever for what is missing
-        const rs = fs.createReadStream(file, {end: Math.max(total - 1, 0)});
+        const rs = fs.createReadStream(file, {fd: handle, start: 0, end: total - 1});
         rs.on('end', function () {
             if (rs.bytesRead !== total) {
                 request.destroy(new Error(`The file changed during the upload: ${rs.bytesRead} bytes read, not ${total}`));
@@ -66,9 +91,6 @@ async function http_put_file(url, file, options = {})
             request.destroy();
         });
         rs.pipe(request);
-        // pipe() leaves the file open when the upload breaks off, and an open
-        // file keeps its place on the disk even after it was deleted
-        request.on('close', () => rs.destroy());
     });
 }
 

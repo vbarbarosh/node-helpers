@@ -24,6 +24,10 @@ describe('http_put_file', function () {
                     response.end('expired');
                 });
                 return;
+            case '/early':
+                // The same with a 200, and it reads on
+                request.once('data', () => response.end('enough'));
+                return;
             case '/reset':
                 request.once('data', () => request.socket.destroy());
                 return;
@@ -95,8 +99,8 @@ describe('http_put_file', function () {
     });
     it('should throw when the file cannot be read', async function () {
         await fs_tempdir(async function (d) {
-            // A directory passes the initial fs_size call, but reading it
-            // fails with EISDIR once the request is already in flight
+            // A directory can be opened and has a size, but reading it fails
+            // with EISDIR once the request is already in flight
             await assert.rejects(http_put_file(`${base}/200`, d), /EISDIR/);
         });
     });
@@ -137,13 +141,24 @@ describe('http_put_file', function () {
                 await assert.rejects(http_put_file(`${base}/200`, file), /changed during the upload: 2 bytes read, not 5/);
             });
         });
-        it('should throw when an empty file is no longer empty', async function () {
+        it('should send the file it opened when another one takes its place', async function () {
             await fs_tempdir(async function (d) {
                 const file = fs_path_join(d, 'file.txt');
-                await fs.promises.writeFile(file, '');
-                before_reading(() => fs.appendFileSync(file, extra));
-                await assert.rejects(http_put_file(`${base}/200`, file), /changed during the upload/);
+                await fs.promises.writeFile(file, 'hello');
+                before_reading(function () {
+                    fs.writeFileSync(`${file}.new`, 'something longer');
+                    fs.renameSync(`${file}.new`, file);
+                });
+                const {data} = await http_put_file(`${base}/200`, file);
+                assert.strictEqual(data.toString('utf8'), 'hello');
             });
+        });
+        it('should send nothing when the size is 0 and the file is not empty', async function () {
+            if (!fs.existsSync('/proc/version')) {
+                this.skip();
+            }
+            await assert.rejects(http_put_file(`${base}/200`, '/proc/version'), /size of the file is 0, but it is not empty/);
+            assert.deepStrictEqual(urls, []);
         });
         function before_reading(fn) {
             fs.createReadStream = function (...args) {
@@ -172,6 +187,14 @@ describe('http_put_file', function () {
                 refused.resume();
                 await wait_while(() => !refused.socket.destroyed);
                 assert.strictEqual(refused.complete, false);
+            });
+        });
+        it('should close the file when it is accepted before all of it was sent', async function () {
+            await fs_tempdir(async function (d) {
+                const file = await big_file(d);
+                const {data} = await http_put_file(`${base}/early`, file);
+                assert.strictEqual(data.toString('utf8'), 'enough');
+                assert.strictEqual(rs.destroyed, true);
             });
         });
         it('should close the file when the connection is lost', async function () {

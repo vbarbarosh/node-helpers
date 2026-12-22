@@ -3,11 +3,15 @@ services, e.g. S3, reject `Transfer-Encoding: chunked`). Any 2xx status
 resolves with `{request, response, data}` where `data` is the response body
 as a Buffer; any other status rejects with an error containing the status
 line and the response body. Errors reading the file reject too, even when
-the request is already in flight. A failed upload leaves nothing open: the
-file is closed, and what was not sent yet is not sent any more.
+the request is already in flight. Whatever the outcome, nothing stays open:
+the file is closed, and what was not sent before the answer or the error came
+is not sent any more.
 
-A file that grows meanwhile is sent up to the size it had at the start; one
-that gets shorter, or was empty and no longer is, fails the upload.
+The file is opened once, and what was opened is sent, whole, also when another
+file takes its place meanwhile. One that grows is sent up to the size it had at
+the start; one that gets shorter fails the upload. A file that is rewritten in
+place is sent as it is read: upload a copy where that can happen. A file with a
+size of 0 that is not empty, as those of `/proc`, fails before anything is sent.
 
 **Options:**
 - `headers` — extra request headers (`Content-Length` is always set).
