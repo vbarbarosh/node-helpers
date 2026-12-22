@@ -71,7 +71,7 @@ function format_error_report(error)
         return json_stringify_safe({error: error === undefined ? '---undefined---' : error});
     }
 
-    if (error.response?.status && error.response?.statusText && error.response?.config) {
+    if (error.response?.status && (error.response.config || error.config)) {
         return fm_axios_response(error);
     }
 
@@ -89,20 +89,23 @@ function format_error_report(error)
 
 function fm_axios_response(error)
 {
+    const config = error.response.config || error.config;
+    // HTTP/2 has no reason phrase, and some servers send none
+    const status = `${error.response.status} ${error.response.statusText || ''}`.trim();
     return `
 ${mask_text(error.message ?? 'n/a')}
 
 --- REQUEST ---
 
-${(error.response.config.method||'').toUpperCase()} ${mask_url(error.response.config.url)}
+${(config.method||'').toUpperCase()} ${mask_url(config.url)}
 
-${JSON.stringify(mask_headers(error.response.config.headers||{}), null, 4).slice(1, -1).replace(/^\s+|,$/mg, '').trim()}
+${JSON.stringify(mask_headers(config.headers||{}), null, 4).slice(1, -1).replace(/^\s+|,$/mg, '').trim()}
 
 --- RESPONSE ---
 
-${error.response.status} ${error.response.statusText}
+${status}
 
-${String(error.response.data ?? '').slice(0, 10240) || 'n/a'}
+${fm_body(error.response.data).slice(0, 10240) || 'n/a'}
 
 --- STACK ---
 
@@ -125,6 +128,30 @@ ${JSON.stringify(mask_headers(error.config.headers||{}), null, 4).slice(1, -1).r
 
 ${mask_text(error.stack ?? 'n/a')}
 `.trimStart();
+}
+
+/**
+ * Axios hands a JSON body over parsed: it is written as JSON again, with its
+ * secrets masked. Everything else is given as text.
+ */
+function fm_body(data)
+{
+    if (is_parsed_json(data)) {
+        return JSON.stringify(mask_parsed_json(data), null, 4);
+    }
+    if (typeof data?.pipe === 'function') {
+        return 'n/a (a stream)';
+    }
+    return String(data ?? '');
+}
+
+// A list or a plain object, but not a Buffer or a stream
+function is_parsed_json(data)
+{
+    if (!data || typeof data !== 'object') {
+        return false;
+    }
+    return Array.isArray(data) || Object.getPrototypeOf(data) === Object.prototype;
 }
 
 /**
@@ -219,6 +246,32 @@ function mask_value(value, depth)
     return decoded === value ? masked : encodeURIComponent(masked);
 }
 
+/**
+ * Returns a masked copy of an answer. It may have millions of values, and the
+ * report has room for a few hundred: those after 10,240 are not looked at.
+ */
+function mask_parsed_json(data)
+{
+    let count = 0;
+    try {
+        return JSON.parse(json_stringify_safe(data, mask));
+    }
+    catch (error) {
+        // nested too deep: the report goes on without it
+        return `n/a (${error.message})`;
+    }
+    function mask(name, value) {
+        count++;
+        if (count > 10240) {
+            return '…';
+        }
+        if (is_sensitive_body_name(name)) {
+            return MASK;
+        }
+        return mask_text(value);
+    }
+}
+
 function mask_json(value)
 {
     if (Array.isArray(value)) {
@@ -242,6 +295,12 @@ function mask_text(text)
     // A scheme is looked for only where a word begins: tried from each of its
     // letters, a long word without spaces would take seconds
     return text.replace(/(?:(?<![a-z0-9+.-])[a-z][a-z0-9+.-]*:)?\/\/[^\s"'<>\\)]+/gi, v => mask_url(v));
+}
+
+// `code` is a secret in a URL; in an answer it says what went wrong
+function is_sensitive_body_name(name)
+{
+    return name !== 'code' && is_sensitive_query_name(name);
 }
 
 function is_sensitive_query_name(name)

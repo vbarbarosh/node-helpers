@@ -1,5 +1,7 @@
 const assert = require('assert');
+const axios = require('axios');
 const format_error_report = require('./format_error_report');
+const stream = require('stream');
 
 describe('format_error_report', function () {
     it('should report falsy errors as JSON', function () {
@@ -200,4 +202,42 @@ describe('format_error_report', function () {
         assert.ok(out.includes('x'.repeat(10240)), out);
         assert.ok(!out.includes('x'.repeat(10241)), out);
     });
+    describe('the answer of an axios error', function () {
+        it('should be written as JSON when it is JSON', function () {
+            const data = {error: 'invalid_grant', details: [{field: 'user', valid: false}]};
+            assert.strictEqual(report_answer({data}), `401 Unauthorized\n\n${JSON.stringify(data, null, 4)}`);
+            assert.strictEqual(report_answer({data: ['no', 'way']}), '401 Unauthorized\n\n[\n    "no",\n    "way"\n]');
+        });
+        it('should have its secrets masked, but not the code of the error', function () {
+            const data = {code: 'E17', access_token: 'SECRET', next: 'https://a.invalid/?token=SECRET', user: {password: 'SECRET', name: 'joe'}};
+            const masked = {code: 'E17', access_token: '***', next: 'https://a.invalid/?token=***', user: {password: '***', name: 'joe'}};
+            assert.strictEqual(report_answer({data}), `401 Unauthorized\n\n${JSON.stringify(masked, null, 4)}`);
+        });
+        it('should be there without a reason phrase', function () {
+            assert.strictEqual(report_answer({statusText: '', data: 'expired'}), '401\n\nexpired');
+            assert.strictEqual(report_answer({statusText: undefined, data: null}), '401\n\nn/a');
+        });
+        it('should be the text of a Buffer, and nothing of a stream', function () {
+            assert.strictEqual(report_answer({data: Buffer.from('expired')}), '401 Unauthorized\n\nexpired');
+            assert.strictEqual(report_answer({data: stream.Readable.from(['expired'])}), '401 Unauthorized\n\nn/a (a stream)');
+        });
+        it('should be there when only the error has a config', function () {
+            assert.strictEqual(report_answer({data: {error: 'expired'}, config: undefined}), '401 Unauthorized\n\n{\n    "error": "expired"\n}');
+        });
+        it('should be cut when it is long', function () {
+            assert.strictEqual(report_answer({data: {text: 'x'.repeat(20000)}}).length, '401 Unauthorized\n\n'.length + 10240);
+        });
+        it('should not break the report when it is nested too deep', function () {
+            const data = JSON.parse(`${'{"a":'.repeat(50000)}1${'}'.repeat(50000)}`);
+            assert.strictEqual(report_answer({data}), '401 Unauthorized\n\n"n/a (Maximum call stack size exceeded)"');
+        });
+    });
 });
+
+// What the report has between its RESPONSE and its STACK line
+function report_answer(response)
+{
+    const config = {method: 'get', url: 'https://example.invalid/token', headers: {}};
+    const error = new axios.AxiosError('failed', 'ERR_BAD_REQUEST', config, null, {status: 401, statusText: 'Unauthorized', config, ...response});
+    return format_error_report(error).split('--- RESPONSE ---\n\n')[1].split('\n\n--- STACK ---')[0];
+}

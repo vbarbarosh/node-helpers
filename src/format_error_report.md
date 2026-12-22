@@ -2,9 +2,10 @@ Formats an error into a multi-line text report suitable for logs. Axios
 errors get special treatment; everything else becomes indented JSON.
 
 **Rules:**
-- Axios error with a response (`error.response.status/statusText/config`) —
-  plain-text report with `--- REQUEST ---` (method, url, headers),
-  `--- RESPONSE ---` (status, first 10240 chars of body), and `--- STACK ---` sections.
+- Axios error with a response (`error.response.status/config`) — plain-text
+  report with `--- REQUEST ---` (method, url, headers), `--- RESPONSE ---`
+  (status, first 10240 chars of body; a JSON body is written as JSON), and
+  `--- STACK ---` sections.
 - Axios error without a response (`error.config`) — same, minus the RESPONSE section.
 - Any other truthy error — JSON with `code`, `name`, `message`, and `stack`
   split into an array of lines (circular-safe via `json_stringify_safe`).
@@ -63,6 +64,10 @@ secret-looking name, in the query and in the fragment, separated by `&` or
 a URL or JSON, percent-encoded or not, is masked inside by the same rules.
 The rest of the URL is reported verbatim.
 
+**Response body:** in a JSON body the value of every secret-looking name is
+masked, except `code`, which says there what went wrong.
+
 **Not masked:** a secret carried in the path of a URL (a bot token, a
-webhook address), and the response body, which is only truncated to 10240
-characters. The request body is never included.
+webhook address), and a response body that Axios did not parse as JSON, a text
+or a Buffer, which is only truncated to 10240 characters. The request body is
+never included.
