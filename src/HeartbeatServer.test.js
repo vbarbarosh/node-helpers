@@ -99,6 +99,25 @@ describe('HeartbeatServer', function () {
             await server.dispose();
         }
     });
+    it('should count a client that leaves without reading the reply', async function () {
+        const server = new HeartbeatServer();
+        try {
+            let heartbeats = 0;
+            const warnings = [];
+            server.on('heartbeat', () => heartbeats++);
+            server.on('warning', v => warnings.push(v.message));
+            await fs_assert_file_socket(server.socket_path);
+            const client = net.connect(server.socket_path);
+            client.write('PING', () => client.destroy());
+            await wait_while(() => heartbeats === 0);
+            await ping_socket(server.socket_path);
+            assert.strictEqual(heartbeats, 2);
+            assert.deepStrictEqual(warnings, []);
+        }
+        finally {
+            await server.dispose();
+        }
+    });
     it('should not be kept alive by empty connections', async function () {
         const server = new HeartbeatServer(100);
         try {

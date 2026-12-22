@@ -51,27 +51,24 @@ class HeartbeatServer extends EventEmitter
 
         this.#server = net.createServer(function (client) {
             let bytes_received = 0;
+            let is_ping = false;
             let payload = '';
             client.setEncoding('utf8');
             // A client that connects and then says nothing is not a heartbeat
             // either: it is dropped once a whole interval has passed
             client.setTimeout(_this.#interval_ms, () => client.destroy());
             client.on('error', function (error) {
-                if (!_this.#server) {
+                // A client may leave without reading the reply to its ping
+                if (!_this.#server || is_ping) {
                     return;
                 }
                 _this.emit('warning', error);
             });
             client.on('end', function () {
-                if (!_this.#server) {
+                if (!_this.#server || is_ping) {
                     return;
                 }
-                if (payload.trimEnd() !== PING) {
-                    _this.emit('warning', new Error(`Not a heartbeat: expected ${PING}, received ${bytes_received} bytes`));
-                    return;
-                }
-                _this.#last_ping = Date.now();
-                _this.emit('heartbeat');
+                _this.emit('warning', new Error(`Not a heartbeat: expected ${PING}, received ${bytes_received} bytes`));
             });
             client.on('data', function (buf) {
                 if (!_this.#server) {
@@ -84,8 +81,15 @@ class HeartbeatServer extends EventEmitter
                     return;
                 }
                 payload += buf;
+                if (!is_ping && payload.trimEnd() === PING) {
+                    is_ping = true;
+                    _this.#last_ping = Date.now();
+                    _this.emit('heartbeat');
+                }
             });
-            client.end('OK');
+            // Not before the ping has been read: a reply to a client that has
+            // already left would lose it
+            client.once('data', () => client.end('OK'));
         });
         this.#server.on('error', function (error) {
             _this.#reject(new Error(`Server Failed: ${error.message}`));

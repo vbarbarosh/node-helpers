@@ -10,11 +10,12 @@ socket itself gets mode `0600`. Only the user who runs the server can reach
 it, and the path is unique per instance.
 
 **A ping** is a connection that sends exactly `PING` (a trailing newline is
-allowed, so `echo PING` works) and ends cleanly, as `ping_socket` does. The
-server replies `OK` to every connection. An empty connection, a partial frame,
-extra bytes or another word is not a heartbeat: it emits a `warning` and does
-not refresh the deadline. A client that sends more than 64 bytes is destroyed
-with a `warning`, and one that stays silent for a whole interval is dropped.
+allowed, so `echo PING` works), as `ping_socket` does. It counts as soon as it
+has been read. Then the server replies `OK`; the client may read that or leave
+at once. An empty connection, a partial frame, extra bytes or another word is
+not a heartbeat: it emits a `warning` and does not refresh the deadline. A
+client that sends more than 64 bytes is destroyed with a `warning`, and one
+that stays silent for a whole interval is dropped.
 Up to v3.79.2 any connection that ended cleanly counted.
 
 **promise():** rejects with `ExitCodeError` (`exit_code = 124`,

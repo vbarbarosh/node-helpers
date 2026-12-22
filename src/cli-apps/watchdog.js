@@ -138,7 +138,7 @@ Environment variables passed to the child:
 
   WATCHDOG_SOCKET   Path to the UNIX socket that accepts heartbeat
                     messages.  The child must connect and send 'PING'
-                    frames at regular intervals.
+                    at regular intervals, each time anew.
 
   WATCHDOG_INTERVAL Heartbeat interval in milliseconds.  The child must
                     send at least one PING within each interval.  If no
