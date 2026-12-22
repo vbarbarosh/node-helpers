@@ -13,6 +13,9 @@ iterations.
   is lost, and the job goes on. stdout/stderr are logged line by line under
   the `log_worker_stdout`/`log_worker_stderr` tags.
 - Only exit code 0 is a success — a signal-killed child (code `null`) fails.
+- The child's output is read to the end before the message is answered. When a
+  process it has left behind keeps the output open, the loop goes on a second
+  after the child's exit.
 - Unparseable messages, valid JSON that is not an object (`null`, numbers,
   strings), and messages without `uid` are skipped; a missing or past
   `expires_at` fails the message (payloads carry signed urls with limited

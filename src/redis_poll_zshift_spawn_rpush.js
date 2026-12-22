@@ -144,8 +144,14 @@ async function worker(log, request, options)
             try {
                 await new Promise(function (resolve, reject) {
                     proc.once('error', reject);
+                    // The job's last lines may come after 'exit', but not after 'close'. A
+                    // process it has left behind holds 'close' back: wait a second, no longer
+                    proc.once('close', end);
+                    proc.once('exit', (code, signal) => setTimeout(end, 1000, code, signal).unref());
                     // A signal-killed process exits with code = null: only 0 is a success
-                    proc.once('exit', (code, signal) => code === 0 ? resolve() : reject(new Error(`Process terminated with code ${code} and signal ${signal}`)));
+                    function end(code, signal) {
+                        code === 0 ? resolve() : reject(new Error(`Process terminated with code ${code} and signal ${signal}`));
+                    }
                     end_stdout = stream_data_ln(proc.stdout, line => log(`[${log_worker_stdout}] ${line}`));
                     end_stderr = stream_data_ln(proc.stderr, line => log(`[${log_worker_stderr}] ${line}`));
                     end_user_friendly_status = stream_data_ln(proc.stdio[3], function (line) {

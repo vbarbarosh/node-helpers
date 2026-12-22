@@ -49,7 +49,34 @@ describe('redis_poll_zshift_spawn_rpush', function () {
         assert.deepStrictEqual(redis.pushed.map(v => v.value), ['Started...', '2 of 2', null]);
         assert.strictEqual(redis.pushed[2].type, 'resolve');
     });
+    it('should keep the lines that come after the job has exited', async function () {
+        const {log, redis} = await run_job(`(sleep 0.1; echo 'out of memory' >&2) &\nexit 3\n`);
+        assert.ok(log.lines.includes('[worker_stderr] out of memory'), log.lines.join('\n'));
+        assert.match(redis.pushed.at(-1).value, /Process terminated with code 3/);
+    });
+    it('should not wait for a process the job has left behind', async function () {
+        this.timeout(10000);
+        const begin = Date.now();
+        const {log, redis} = await run_job('sleep 30 &\necho $!\n');
+        const elapsed = Date.now() - begin;
+        process.kill(Number(log.lines.find(v => v.startsWith('[worker_stdout]')).split(' ')[1]));
+        assert.strictEqual(redis.pushed.at(-1).type, 'resolve');
+        assert.ok(elapsed < 8000, `${elapsed} ms`);
+    });
 });
+
+// Runs one job, a shell script, through the poll loop
+async function run_job(script)
+{
+    const redis = make_fake_redis([JSON.stringify({uid: 'u1', expires_at: new Date(Date.now() + 60*1000).toJSON()})]);
+    const log = make_log();
+    await fs_tempdir(async function (d) {
+        const spawn_command = fs_path_resolve(d, 'job');
+        await fs.promises.writeFile(spawn_command, `#!/bin/sh\n${script}`, {mode: 0o755});
+        await assert.rejects(redis_poll_zshift_spawn_rpush({...make_options(), log, redis, spawn_command}), /STOP/);
+    });
+    return {log, redis};
+}
 
 // redis@4-style client backed by an array of entries; exec() throws STOP
 // once the queue is drained so the (otherwise endless) poll loop returns.
