@@ -2,6 +2,7 @@ const Promise = require('bluebird');
 const assert = require('assert');
 const pid_exists = require('./pid_exists');
 const shell_spawn = require('./shell_spawn');
+const stream = require('stream/consumers');
 const wait_while = require('./wait_while');
 
 describe('shell_spawn', function () {
@@ -55,5 +56,23 @@ describe('shell_spawn', function () {
     it('should throw when process exists with non zero code', async function () {
         const proc = await shell_spawn(['false']).init();
         await assert.rejects(proc.promise().timeout(1000), /^Error: Process terminated with code 1 and signal null$/);
+    });
+    describe('a program that prints more than a pipe holds', function () {
+        const args = ['head', '-c', '1000000', '/dev/zero'];
+        it('should wait until its output is read, and lose nothing', async function () {
+            const proc = shell_spawn(args);
+            await assert.rejects(proc.promise().timeout(200), Promise.TimeoutError);
+            const [output] = await Promise.all([stream.buffer(proc.stdout), proc.promise().timeout(1000)]);
+            assert.strictEqual(output.length, 1000000);
+        });
+        it('should end when its output is thrown away', async function () {
+            await shell_spawn(args, {stdio: 'ignore'}).promise().timeout(1000);
+        });
+    });
+    it('should end a program that reads its input when the input ends', async function () {
+        const proc = shell_spawn(['cat']);
+        await assert.rejects(proc.promise().timeout(200), Promise.TimeoutError);
+        proc.stdin.end();
+        await proc.promise().timeout(1000);
     });
 });
