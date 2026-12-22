@@ -5,7 +5,6 @@ const fs_tempdir = require('./fs_tempdir');
 const http = require('http');
 const http_put_file = require('./http_put_file');
 const wait_while = require('./wait_while');
-const waitcb = require('./waitcb');
 
 describe('http_put_file', function () {
     let server;
@@ -115,7 +114,7 @@ describe('http_put_file', function () {
                 await assert.rejects(http_put_file(`${base}/refused`, file), /403 Forbidden[\s\S]*expired/);
                 await wait_while(() => !rs.destroyed);
                 refused.resume();
-                await waitcb(v => refused.socket.once('close', () => v()));
+                await wait_while(() => !refused.socket.destroyed);
                 assert.strictEqual(refused.complete, false);
             });
         });
