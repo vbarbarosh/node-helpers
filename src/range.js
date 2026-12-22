@@ -3,42 +3,26 @@ const na = Symbol();
 function range(begin, end = na, step = 1, limit = 1E6)
 {
     if (end === na) {
-        if (begin < 0) {
-            return [];
-        }
-        return range_forward(0, begin, 1, limit);
+        return range(0, begin, 1, limit);
     }
 
-    if (begin < end) {
-        return range_forward(begin, end, step, limit);
-    }
-    return range_backward(begin, end, step, limit);
-}
+    // Numbers often come as text, and '1' + 1 is '11'
+    begin = Number(begin);
+    end = Number(end);
+    step = Number(step);
 
-function range_forward(begin, end, step, limit)
-{
     // step = 0 cannot make progress: an empty array, not `limit` copies of begin
-    if (step <= 0) {
+    if (step === 0) {
         return [];
     }
 
-    const out = [];
-    for (let value = begin; value < end && out.length < limit; value += step) {
-        out.push(value);
-    }
-    return out;
-}
-
-function range_backward(begin, end, step, limit)
-{
-    // step = 0 cannot make progress: an empty array, not `limit` copies of begin
-    if (step >= 0) {
-        return [];
-    }
+    // Counted once: 0.1 added up ten times is a little less than 1, and would
+    // let an eleventh item in. The count may be that little too large itself
+    const count = Math.ceil((end - begin)/step*(1 - 1E-12));
 
     const out = [];
-    for (let value = begin; value > end && out.length < limit; value += step) {
-        out.push(value);
+    for (let i = 0; i < count && i < limit; ++i) {
+        out.push(begin + i*step);
     }
     return out;
 }

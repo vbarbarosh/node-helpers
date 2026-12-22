@@ -37,6 +37,17 @@ const cases = [
 
     // Output is capped at `limit` items
     {args: [0, 10, 1, 3], expected: [0,1,2]},
+    {args: [0, Infinity, 1, 3], expected: [0,1,2]},
+
+    // Decimal step: the stop stays out, whatever 0.1 adds up to
+    {args: [0, 1, 0.25], expected: [0,0.25,0.5,0.75]},
+    {args: [0, 0.3, 0.1], expected: [0,0.1,0.2]},
+    {args: [0, 0.8, 0.1], expected: [0,0.1,0.2,3*0.1,0.4,0.5,6*0.1,7*0.1]},
+    {args: [0.3, 0, -0.1], expected: [0.3,0.3 - 0.1,0.3 - 0.2]},
+
+    // Numbers given as text
+    {args: ['1', '4', '1', 10], expected: [1,2,3]},
+    {args: ['x', 4, 1, 10], expected: []},
 ];
 
 describe('range', function () {
