@@ -23,7 +23,7 @@ async function redis_connect(url, options = {})
             socket,
         });
         await out.connect();
-        return out;
+        return survive_drops(out, tmp.host);
     }
     const out = await redis.createClient({
         ...options,
@@ -31,7 +31,18 @@ async function redis_connect(url, options = {})
         password,
     });
     await out.connect();
-    return out;
+    return survive_drops(out, tmp.host);
+}
+
+// An 'error' event without a listener ends the process: a dropped connection
+// did. With one the client connects again by itself, so it is added only now:
+// during connect() a server that is not there would be retried forever.
+function survive_drops(client, host)
+{
+    client.on('error', function (error) {
+        process.emitWarning(`redis_connect: ${host}: ${error.message}`, {code: 'REDIS_CONNECT_ERROR'});
+    });
+    return client;
 }
 
 // The switches php stream contexts use, as redis urls shared with php

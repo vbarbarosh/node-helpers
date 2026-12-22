@@ -4,14 +4,23 @@ const fs = require('fs');
 const fs_path_resolve = require('./fs_path_resolve');
 const fs_path_tempdir = require('./fs_path_tempdir');
 const fs_rmrf = require('./fs_rmrf');
+const net = require('net');
 const redis_connect = require('./redis_connect');
 const tls = require('tls');
+const waitcb = require('./waitcb');
 
 describe('redis_connect', function () {
     // A connection test needs a live redis server; this only guards against
     // the `redis` package going missing from optionalDependencies again.
     it('should be requirable without a live redis', function () {
         assert.strictEqual(typeof redis_connect, 'function');
+    });
+    it('should reject, not retry, when there is no server at the address', async function () {
+        const server = net.createServer();
+        await waitcb(v => server.listen(0, '127.0.0.1', v));
+        const {port} = server.address();
+        await waitcb(v => server.close(v));
+        await assert.rejects(redis_connect(`tcp://127.0.0.1:${port}`), {code: 'ECONNREFUSED'});
     });
 
     // A stand-in that speaks enough of the redis protocol to be connected to:
@@ -93,6 +102,37 @@ describe('redis_connect', function () {
             }
             finally {
                 await client.disconnect();
+            }
+        });
+        it('should connect again, with a warning, after the connection was dropped', async function () {
+            const sockets = [];
+            const warnings = [];
+            server.on('secureConnection', on_socket);
+            process.on('warning', on_warning);
+            try {
+                const client = await redis_connect(url, {socket: {ca: cert}});
+                try {
+                    const again = waitcb(v => client.once('ready', v));
+                    sockets[0].destroy();
+                    await again;
+                    assert.strictEqual(await client.ping(), 'OK');
+                    assert.strictEqual(sockets.length, 2);
+                    assert.deepStrictEqual(warnings.map(v => v.code), ['REDIS_CONNECT_ERROR']);
+                    assert.ok(!warnings[0].message.includes('PW'), warnings[0].message);
+                }
+                finally {
+                    await client.disconnect();
+                }
+            }
+            finally {
+                server.off('secureConnection', on_socket);
+                process.off('warning', on_warning);
+            }
+            function on_socket(socket) {
+                sockets.push(socket);
+            }
+            function on_warning(warning) {
+                warnings.push(warning);
             }
         });
         it('should refuse a certificate issued for another name', async function () {

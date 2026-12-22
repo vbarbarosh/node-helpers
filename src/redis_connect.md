@@ -8,6 +8,11 @@ failing that, from a `?password=` query parameter.
 `options` are passed to `redis.createClient`; `options.socket` goes to
 `tls.connect` for a `tls://` URL.
 
+Rejects when the server cannot be reached. A connection that drops later is
+made again by the client itself, and the commands given meanwhile wait for it;
+only one that was waiting for its reply rejects. Each failure on the way is a
+process warning with the code `REDIS_CONNECT_ERROR`.
+
 A `tls://` connection verifies the server's certificate and the name it was
 issued for, and rejects before the password is sent when either fails
 (`DEPTH_ZERO_SELF_SIGNED_CERT`, `ERR_TLS_CERT_ALTNAME_INVALID`, ...). For a
