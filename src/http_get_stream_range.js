@@ -6,11 +6,13 @@ async function http_get_stream_range(url, first, last, options)
 {
     const a = Number.isInteger(first) ? first : '';
     const b = Number.isInteger(last) ? last : '';
-    const headers = {...options?.headers};
+    // The bytes of a range count in what is sent: unpacked on arrival they
+    // would be others, and a piece from the middle cannot be unpacked at all
+    const headers = {'Accept-Encoding': 'identity', ...options?.headers};
     if (a !== '' || b !== '') {
         headers.Range = `bytes=${a}-${b}`;
     }
-    const out = await http_get_stream(url, {...options, headers});
+    const out = await http_get_stream(url, {decompress: false, ...options, headers});
     try {
         if (out.headers['content-range']) {
             out.content_range = parse_http_content_range(out.headers['content-range']);

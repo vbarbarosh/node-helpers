@@ -15,6 +15,9 @@ before the size is known, so a range that ends past the resource must be
 answered with what the resource has, `content_range.last` saying where it
 ended. `http_get_stream_range` and `sftp_get_stream_range` answer so.
 
+A file that the server has compressed only, and sends so (`Content-Encoding`),
+is saved compressed, as `curl` does.
+
 An empty resource, a `content_range.total` of `0`, is complete at once: the
 destination becomes an empty file, the stream of the first call is closed
 unread, and nothing more is asked.

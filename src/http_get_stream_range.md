@@ -5,6 +5,10 @@ omitted, the `Range` header is omitted and a regular GET is sent. Extra Axios
 options are accepted as the fourth argument; caller headers are merged with
 the computed `Range` header.
 
+The bytes are those the server has, never unpacked. It is asked not to compress
+them; when it has the file compressed only, `headers['content-encoding']` says
+so, and the range, `total` and the stream are those of the compressed file.
+
 The stream gets extra properties attached: `headers` (raw response headers),
 `content_range` (parsed `{type, first, last, total}`), and `total`. When the
 server sends no `Content-Range`, it is synthesized from `Content-Length`; a

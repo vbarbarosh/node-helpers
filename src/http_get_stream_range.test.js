@@ -3,8 +3,10 @@ const http = require('http');
 const http_get_stream_range = require('./http_get_stream_range');
 const http_range_parse = require('./http_range_parse');
 const wait_while = require('./wait_while');
+const zlib = require('zlib');
 
 const BODY = Buffer.from('0123456789'.repeat(100)); // 1000 bytes
+const BODY_GZIP = zlib.gzipSync(BODY);
 
 describe('http_get_stream_range', function () {
     let base, refused, request_headers, server;
@@ -34,6 +36,22 @@ describe('http_get_stream_range', function () {
                     'Content-Length': last - first + 1,
                 });
                 response.end(BODY.subarray(first, last + 1));
+                break;
+            }
+            case '/gzip':
+            case '/gzip-only': {
+                // The first compresses for whoever takes it, the second has nothing else
+                let body = BODY;
+                if (request.url === '/gzip-only' || request.headers['accept-encoding'].includes('gzip')) {
+                    body = BODY_GZIP;
+                    response.setHeader('Content-Encoding', 'gzip');
+                }
+                const {first, last} = http_range_parse(request.headers.range, body.length);
+                response.writeHead(206, {
+                    'Content-Range': `bytes ${first}-${last}/${body.length}`,
+                    'Content-Length': last - first + 1,
+                });
+                response.end(body.subarray(first, last + 1));
                 break;
             }
             case '/chunked':
@@ -99,6 +117,22 @@ describe('http_get_stream_range', function () {
         assert.strictEqual(request_headers.range, 'bytes=100-199');
         assert.strictEqual(request_headers['x-test'], 'yes');
         await read_all(rs);
+    });
+    it('should ask for the bytes of the file uncompressed', async function () {
+        const rs = await http_get_stream_range(`${base}/gzip`, 100, 199);
+        assert.strictEqual(request_headers['accept-encoding'], 'identity');
+        assert.deepStrictEqual(rs.content_range, {type: 'bytes', first: 100, last: 199, total: 1000});
+        assert.deepStrictEqual(await read_all(rs), BODY.subarray(100, 200));
+    });
+    it('should hand on the bytes of a compressed file as they are', async function () {
+        for (const [url, options] of [['/gzip-only'], ['/gzip', {headers: {'accept-encoding': 'gzip'}}]]) {
+            for (const [first, last] of [[0, 9], [10, 19]]) {
+                const rs = await http_get_stream_range(`${base}${url}`, first, last, options);
+                assert.strictEqual(rs.headers['content-encoding'], 'gzip');
+                assert.strictEqual(rs.total, BODY_GZIP.length);
+                assert.deepStrictEqual(await read_all(rs), BODY_GZIP.subarray(first, last + 1));
+            }
+        }
     });
     it('should reject an unsatisfiable range', async function () {
         await assert.rejects(http_get_stream_range(`${base}/range`, 1000), /416/);
