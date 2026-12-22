@@ -7,6 +7,11 @@ describe('logger', function () {
         assert.strictEqual(print('  [tag][ tag two ]hey\n[not a tag] hey  '), '[tag][ tag two ] hey\\n[not a tag] hey');
         assert.strictEqual(print({a: 1}), '{"a":1}');
     });
+    it('should not cut a message off at a line separator', function () {
+        assert.strictEqual(print('a\u2028b'), 'a\\u2028b');
+        assert.strictEqual(print('[t] one\u2029two'), '[t] one\\u2029two');
+        assert.strictEqual(print({a: 'x\u2028y'}), '{"a":"x\\u2028y"}');
+    });
     it('should not slow down on a long run of blanks after "["', function () {
         this.timeout(2000);
         const message = `[${' '.repeat(100000)}x`;

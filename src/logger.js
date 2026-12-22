@@ -12,7 +12,9 @@ function logger(options = {})
 {
     function out(message) {
         const v = typeof message === 'string' ? JSON.stringify(message.trim()).slice(1, -1) : JSON.stringify(message);
-        const [, a, m] = v.match(re);
+        // JSON leaves these two as they are, and for JavaScript they end a line
+        const line = v.replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
+        const [, a, m] = line.match(re);
         console.log(`${a} ${m}`.trim());
     };
     out.spawn = function () {
