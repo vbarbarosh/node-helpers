@@ -41,8 +41,9 @@ function countdown(ctx)
         };
         timer = setInterval(tick, ctx.tick_ms);
         if (ctx.timeout) {
-            // The interval alone enforces the deadline only at tick_ms granularity
-            timeout_timer = setTimeout(tick, ctx.timeout);
+            // The interval alone enforces the deadline only at tick_ms granularity.
+            // One millisecond more: a timer can fire just before Date.now() gets there
+            timeout_timer = setTimeout(tick, ctx.timeout + 1);
         }
         ctx.value.then(ctx.resolve, ctx.reject);
         tick();
