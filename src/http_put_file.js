@@ -37,6 +37,8 @@ async function http_put_file(url, file, options = {})
                 }
                 else {
                     reject(new Error(`${response.statusCode} ${response.statusMessage}\n\n${Buffer.concat(chunks).toString('utf8')}`));
+                    // A refusal may come before the whole file was sent
+                    request.destroy();
                 }
             });
         });
@@ -57,6 +59,9 @@ async function http_put_file(url, file, options = {})
             request.destroy();
         });
         rs.pipe(request);
+        // pipe() leaves the file open when the upload breaks off, and an open
+        // file keeps its place on the disk even after it was deleted
+        request.on('close', () => rs.destroy());
     });
 }
 

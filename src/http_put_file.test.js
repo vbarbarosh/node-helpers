@@ -4,12 +4,29 @@ const fs_path_join = require('./fs_path_join');
 const fs_tempdir = require('./fs_tempdir');
 const http = require('http');
 const http_put_file = require('./http_put_file');
+const wait_while = require('./wait_while');
+const waitcb = require('./waitcb');
 
 describe('http_put_file', function () {
     let server;
     let base;
+    let refused;
     before(async function () {
         server = http.createServer(function (request, response) {
+            switch (request.url) {
+            case '/refused':
+                // Answers after the first bytes and reads no further
+                refused = request;
+                request.once('data', function () {
+                    request.pause();
+                    response.writeHead(403, 'Forbidden');
+                    response.end('expired');
+                });
+                return;
+            case '/reset':
+                request.once('data', () => request.socket.destroy());
+                return;
+            }
             const chunks = [];
             request.on('data', chunk => chunks.push(chunk));
             request.on('end', function () {
@@ -79,5 +96,42 @@ describe('http_put_file', function () {
             // fails with EISDIR once the request is already in flight
             await assert.rejects(http_put_file(`${base}/200`, d), /EISDIR/);
         });
+    });
+    describe('an upload that fails halfway', function () {
+        const {createReadStream} = fs;
+        let rs;
+        beforeEach(function () {
+            fs.createReadStream = function (...args) {
+                rs = createReadStream(...args);
+                return rs;
+            };
+        });
+        afterEach(function () {
+            fs.createReadStream = createReadStream;
+        });
+        it('should close the file and send no more of it when the server refuses it', async function () {
+            await fs_tempdir(async function (d) {
+                const file = await big_file(d);
+                await assert.rejects(http_put_file(`${base}/refused`, file), /403 Forbidden[\s\S]*expired/);
+                await wait_while(() => !rs.destroyed);
+                refused.resume();
+                await waitcb(v => refused.socket.once('close', () => v()));
+                assert.strictEqual(refused.complete, false);
+            });
+        });
+        it('should close the file when the connection is lost', async function () {
+            await fs_tempdir(async function (d) {
+                const file = await big_file(d);
+                await assert.rejects(http_put_file(`${base}/reset`, file), /ECONNRESET|EPIPE/);
+                await wait_while(() => !rs.destroyed);
+            });
+        });
+        // More than the buffers of a connection hold
+        async function big_file(dir) {
+            const out = fs_path_join(dir, 'file.bin');
+            await fs.promises.writeFile(out, '');
+            await fs.promises.truncate(out, 64*1024*1024);
+            return out;
+        }
     });
 });

@@ -3,7 +3,8 @@ services, e.g. S3, reject `Transfer-Encoding: chunked`). Any 2xx status
 resolves with `{request, response, data}` where `data` is the response body
 as a Buffer; any other status rejects with an error containing the status
 line and the response body. Errors reading the file reject too, even when
-the request is already in flight.
+the request is already in flight. A failed upload leaves nothing open: the
+file is closed, and what was not sent yet is not sent any more.
 
 **Options:**
 - `headers` — extra request headers (`Content-Length` is always set).
