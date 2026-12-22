@@ -1,7 +1,7 @@
 Sends a `POST` request via axios with `body` serialized by Node's
-`querystring.stringify` into an `application/x-www-form-urlencoded` string,
-and resolves with `response.data`. Extra axios options (e.g. a `Content-Type`
-header) pass through.
+`querystring.stringify` and resolves with `response.data`. The `Content-Type`
+is `application/x-www-form-urlencoded` unless the caller gives another. Extra
+axios options pass through.
 
 ```js
 await http_post_urlencoded(url, {grant_type: 'refresh_token', refresh_token})
