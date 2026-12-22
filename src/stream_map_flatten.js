@@ -1,3 +1,4 @@
+const ignore = require('./ignore');
 const stream = require('stream');
 
 /**
@@ -5,18 +6,36 @@ const stream = require('stream');
  */
 function stream_map_flatten(fn)
 {
+    // Duplex.from with a generator would wait by itself, but before Node 24.16
+    // it never ends when its source fails
+    let wake = ignore;
     return new stream.Transform({
         objectMode: true,
         transform: async function (item, encoding, callback) {
             try {
                 for await (const chunk of fn(item)) {
-                    this.push(chunk);
+                    // null is an eof mark, pushing it would end the stream
+                    if (chunk === null || chunk === undefined) {
+                        continue;
+                    }
+                    if (!this.push(chunk) && !this.destroyed) {
+                        // Enough for now: go on when the reader asks for more
+                        await new Promise(v => wake = v);
+                    }
                 }
                 callback();
             }
             catch (error) {
                 callback(error);
             }
+        },
+        read: function (size) {
+            wake();
+            stream.Transform.prototype._read.call(this, size);
+        },
+        destroy: function (error, callback) {
+            wake();
+            callback(error);
         },
     });
 }
