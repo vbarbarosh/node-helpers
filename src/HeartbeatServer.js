@@ -33,8 +33,6 @@ class HeartbeatServer extends EventEmitter
     #init() {
         const _this = this;
 
-        this.#timer = setInterval(() => this.#tick(), this.#interval_ms);
-
         // Put socket on tmpfs to avoid slow disks, in a directory of its own
         // that only this user can enter (mkdtemp makes it with mode 0700):
         // the path is unique per instance, and no other local user can reach
@@ -106,6 +104,9 @@ class HeartbeatServer extends EventEmitter
                 // disposed in the meantime: the socket is gone
             }
         });
+
+        // Last: when the socket cannot be made, no timer may stay behind
+        this.#timer = setInterval(() => this.#tick(), this.#interval_ms);
     }
 
     async #tick() {

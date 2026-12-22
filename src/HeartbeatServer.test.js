@@ -169,6 +169,20 @@ describe('HeartbeatServer', function () {
             await server.dispose();
         }
     });
+    it('should leave no timer behind when its socket cannot be made', function () {
+        const {mkdtempSync} = fs;
+        const before = count_timers();
+        fs.mkdtempSync = function () {
+            throw new Error('No space left on device');
+        };
+        try {
+            assert.throws(() => new HeartbeatServer(), /No space left on device/);
+        }
+        finally {
+            fs.mkdtempSync = mkdtempSync;
+        }
+        assert.strictEqual(count_timers(), before);
+    });
     it('should reject when no heartbeat received in an expected interval', async function () {
         const server = new HeartbeatServer(50);
         try {
@@ -197,3 +211,8 @@ describe('HeartbeatServer', function () {
         }
     });
 });
+
+function count_timers()
+{
+    return process.getActiveResourcesInfo().filter(v => v === 'Timeout').length;
+}
