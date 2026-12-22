@@ -265,8 +265,9 @@ function is_sensitive_query_name(name)
             if (SENSITIVE_QUERY_WORDS.has(segment)) {
                 return true;
             }
-            // password1, tokens, api_keys
-            const bare = segment.replace(/\d+$/, '').replace(/s$/, '');
+            // password1, tokens, api_keys; the digits are looked for only where a
+            // run of them begins, as for the scheme in mask_text
+            const bare = segment.replace(/(?<!\d)\d+$/, '').replace(/s$/, '');
             return SENSITIVE_QUERY_WORDS.has(bare) || SENSITIVE_QUERY_ENDINGS.some(v => bare.endsWith(v));
         });
 }

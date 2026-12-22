@@ -174,6 +174,11 @@ describe('format_error_report', function () {
         const word = 'deadbeef01'.repeat(10000);
         assert.ok(format_error_report(new Error(word)).includes(word));
     });
+    it('should not slow down on a long run of digits in a link', function () {
+        this.timeout(2000);
+        const link = `https://example.com/?${'1'.repeat(100000)}a=1`;
+        assert.ok(format_error_report({message: `GET ${link} failed`}).includes(link));
+    });
     it('should mask the request of an axios error with a response and keep the bounded body', function () {
         const config = {
             method: 'get',
