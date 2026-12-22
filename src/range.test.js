@@ -1,5 +1,6 @@
 const assert = require('assert');
 const range = require('./range');
+const {inspect} = require('util');
 
 const cases = [
     // 1-argument: (stop)
@@ -45,9 +46,32 @@ const cases = [
     {args: [0, 0.8, 0.1], expected: [0,0.1,0.2,3*0.1,0.4,0.5,6*0.1,7*0.1]},
     {args: [0.3, 0, -0.1], expected: [0.3,0.3 - 0.1,0.3 - 0.2]},
 
+    // The same far from zero, where decimals are rounded more
+    {args: [10000, 10000.1, 0.1], expected: [10000]},
+    {args: [1700000000, 1700000000.3, 0.1], expected: [1700000000,1700000000.1,1700000000.2]},
+    {args: [1000000.3, 1000000, -0.1], expected: [1000000.3,1000000.3 - 0.1,1000000.3 - 0.2]},
+
+    // Whole numbers are exact: the last byte of a file is in a part of its own
+    {args: [0, 2E13 + 1, 1E13], expected: [0,1E13,2E13]},
+
     // Numbers given as text
     {args: ['1', '4', '1', 10], expected: [1,2,3]},
-    {args: ['x', 4, 1, 10], expected: []},
+    {args: ['1', '4', '1', '2'], expected: [1,2]},
+];
+
+const cases_wrong = [
+    {args: ['x', 4], message: '[begin] should be a number.'},
+    {args: ['', 3], message: '[begin] should be a number.'},
+    {args: [null, 3], message: '[begin] should be a number.'},
+    {args: [undefined], message: '[end] should be a number.'},
+    {args: ['x'], message: '[end] should be a number.'},
+    {args: [0, null], message: '[end] should be a number.'},
+    {args: [0, '5px'], message: '[end] should be a number.'},
+    {args: [0, NaN], message: '[end] should be a number.'},
+    {args: [0, 3, ''], message: '[step] should be a number.'},
+    {args: [0, 3, 1, 'x'], message: '[limit] should be a number.'},
+    {args: [-Infinity, 0, 1, 3], message: '[begin] and [step] should be finite.'},
+    {args: [0, 3, Infinity], message: '[begin] and [step] should be finite.'},
 ];
 
 describe('range', function () {
@@ -56,5 +80,41 @@ describe('range', function () {
             const actual = range(...item.args);
             assert.deepStrictEqual(actual, item.expected);
         })
+    });
+
+    for (const {args, message} of cases_wrong) {
+        it(`should refuse ${inspect(args)}`, function () {
+            assert.throws(() => range(...args), {message});
+        });
+    }
+
+    it('should never have the stop in the list, near zero and far from it', function () {
+        const wrong = [];
+        for (const start of [0, 1, 1000, 10000, 1000000, 1700000000]) {
+            for (const scale of [10, 100]) {
+                for (let n = 1; n <= 200; ++n) {
+                    // Divided once: the closest number there is to such a decimal
+                    const stop = (start*scale + n)/scale;
+                    const up = range(start, stop, 1/scale);
+                    const down = range(stop, start, -1/scale);
+                    if (up.length !== n || down.length !== n || up.at(-1) >= stop || down.at(-1) <= start) {
+                        wrong.push([start, stop, 1/scale]);
+                    }
+                }
+            }
+        }
+        assert.deepStrictEqual(wrong, []);
+    });
+
+    it('should leave a stop out that was added up', function () {
+        const actual = [];
+        const expected = [];
+        let stop = 0;
+        for (let n = 1; n <= 1000; ++n) {
+            stop += 0.1;
+            actual.push(range(0, stop, 0.1).length);
+            expected.push(n);
+        }
+        assert.deepStrictEqual(actual, expected);
     });
 });
