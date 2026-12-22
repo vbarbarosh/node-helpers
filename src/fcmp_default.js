@@ -24,6 +24,17 @@ function fcmp_default(a, b)
     if (a > b) {
         return 1;
     }
+    if (a <= b) {
+        return 0;
+    }
+    // 3 and 'n/a' are not even equal, and calling them so does the same harm:
+    // what is no number goes after the numbers
+    if (Number.isNaN(Number(a))) {
+        return 1;
+    }
+    if (Number.isNaN(Number(b))) {
+        return -1;
+    }
     return 0;
 }
 

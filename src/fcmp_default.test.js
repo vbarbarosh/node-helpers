@@ -45,7 +45,7 @@ describe('fcmp_default', function () {
     it('should put a missing value last, wherever it stands', function () {
         for (const missing of [undefined, null, NaN, new Date(NaN)]) {
             for (const [a, b] of [[-1, 1], ['a', 'b'], [new Date(1), new Date(2)], [1n, 2n]]) {
-                for (const values of [[a, b, missing], [a, missing, b], [b, a, missing], [b, missing, a], [missing, a, b], [missing, b, a]]) {
+                for (const values of permutations(a, b, missing)) {
                     // In objects: sort() itself puts a bare undefined last
                     const actual = values.map(v => ({v})).sort(fcmp_v);
                     assert.deepStrictEqual(actual, [{v: a}, {v: b}, {v: missing}]);
@@ -55,9 +55,42 @@ describe('fcmp_default', function () {
         assert.strictEqual(fcmp_default(undefined, null), 0);
         assert.strictEqual(fcmp_default(NaN, NaN), 0);
     });
+    it('should put a text after the numbers, wherever it stands', function () {
+        for (const text of ['n/a', '-', 'file2', '1,5']) {
+            for (const [a, b] of [[-1, 1], [1n, 2n], [false, true], [new Date(1), new Date(2)]]) {
+                for (const values of permutations(a, b, text)) {
+                    assert.deepStrictEqual(values.sort(fcmp_default), [a, b, text]);
+                }
+            }
+        }
+    });
+    it('should compare a text that is a number by its value', function () {
+        for (const values of permutations(8, '9', 10)) {
+            assert.deepStrictEqual(values.sort(fcmp_default), [8, '9', 10]);
+        }
+        assert.strictEqual(fcmp_default(1, '1'), 0);
+    });
+    it('should be an order: no two or three values contradict each other', function () {
+        const values = [-1, 0, 1.5, 2n, true, new Date(5), Infinity, 'n/a', '-', 'file2', 'file10', {}, undefined, null, NaN];
+        for (const a of values) {
+            for (const b of values) {
+                assert.strictEqual(Math.sign(fcmp_default(a, b)) + Math.sign(fcmp_default(b, a)), 0, `${a}, ${b}`);
+                for (const c of values) {
+                    if (fcmp_default(a, b) <= 0 && fcmp_default(b, c) <= 0) {
+                        assert.ok(fcmp_default(a, c) <= 0, `${a}, ${b}, ${c}`);
+                    }
+                }
+            }
+        }
+    });
 });
 
 function fcmp_v(a, b)
 {
     return fcmp_default(a.v, b.v);
+}
+
+function permutations(a, b, c)
+{
+    return [[a, b, c], [a, c, b], [b, a, c], [b, c, a], [c, a, b], [c, b, a]];
 }

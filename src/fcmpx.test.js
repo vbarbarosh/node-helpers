@@ -159,6 +159,13 @@ const tests = [
         expected: [1, 2, 3, null, NaN],
     },
     {
+        description: 'a text goes after the numbers, a missing value after the text',
+        items: [{id: 'c', price: 3}, {id: 'none'}, {id: 'text', price: 'n/a'}, {id: 'a', price: 1}, {id: 'b', price: 2}],
+        extract: v => v.id,
+        expressions: ['price', ['price'], {read: 'price'}],
+        expected: ['a', 'b', 'c', 'text', 'none'],
+    },
+    {
         description: 'spaces around a comma',
         items: [{id: 'b1', group: 1}, {id: 'c2', group: 2}, {id: 'a1', group: 1}],
         extract: v => v.id,
@@ -190,6 +197,20 @@ const tests = [
         extract: v => `${v.id}:${v.priority}`,
         expressions: [
             {read: 'priority', top: ['high', 'normal', 'low']},
+        ],
+        expected: ['task3:high', 'task1:normal', 'task4:normal', 'task2:low'],
+    },
+    {
+        description: 'bottom: move specified values to the bottom, in their order',
+        items: [
+            {id: 'task1', priority: 'normal'},
+            {id: 'task2', priority: 'low'},
+            {id: 'task3', priority: 'high'},
+            {id: 'task4', priority: 'normal'},
+        ],
+        extract: v => `${v.id}:${v.priority}`,
+        expressions: [
+            {read: 'priority', bottom: ['normal', 'low']},
         ],
         expected: ['task3:high', 'task1:normal', 'task4:normal', 'task2:low'],
     },

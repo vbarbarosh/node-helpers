@@ -17,6 +17,9 @@ This is the default comparator behind `array_sort`, `array_sort_other`,
 strict UTF-16 code-unit ordering of digit-bearing strings use `fcmp_utf8_bin`;
 for locale-aware ordering use the `fcmp_utf8_*` family.
 
+Among numbers a text goes by its value when it is a number (`8`, `'9'`, `10`),
+and after all of them when it is none (`1`, `3`, `'n/a'`).
+
 Missing values — `undefined`, `null`, `NaN`, an invalid date — go last, and are
 equal to each other. In `fcmp_default_desc`, the mirror, they go first; `fcmpx`
 keeps them last in either direction.
@@ -26,8 +29,10 @@ Caveats:
 - Equal digit values with different padding order by padding: `'2' < '02'`
   (fewer leading zeros first). They never compare equal, so the order is
   total and stable.
-- Mixed types (number vs string) are not a total order; sorting a
-  heterogeneous array gives unspecified order between types.
+- Numbers in one array with both kinds of text are not a total order: `'-'` goes
+  before `'2'`, `'2'` before `3`, and `3` before `'-'`. The result is
+  unspecified then, and so it is next to text such as `'-1'` or `'1.5'`, whose
+  natural order is not the one of its values.
 
 Changed in v3.76: digit chunks used to compare by code units, which put
 `'10'` before `'2'`.
