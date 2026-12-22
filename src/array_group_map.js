@@ -7,12 +7,15 @@
  */
 function array_group_map(array, read)
 {
-    const out = {};
+    // Filled without a prototype: there `constructor` and `__proto__` are keys
+    // like any other
+    const out = Object.create(null);
     array.forEach(function (item) {
         const key = read(item);
         out[key] = out[key] || {key, items: []};
         out[key].items.push(item);
     });
+    Object.setPrototypeOf(out, Object.prototype);
     return out;
 }
 

@@ -40,6 +40,15 @@ describe('object_defaults', function () {
         assert.deepStrictEqual(object_defaults({a: 1}, {}), {a: 1});
     });
 
+    it('fills keys every object inherits, and takes no prototype', function () {
+        for (const key of ['__proto__', 'constructor', 'toString']) {
+            const defaults = Object.fromEntries([[key, {a: 1}]]);
+            assert.deepStrictEqual(object_defaults({}, defaults), defaults);
+            const own = Object.fromEntries([[key, 5]]);
+            assert.deepStrictEqual(object_defaults({...own}, defaults), own);
+        }
+    });
+
     it('handles empty target object', function () {
         assert.deepStrictEqual(object_defaults({}, {a: 1}), {a: 1});
     });

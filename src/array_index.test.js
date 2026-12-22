@@ -11,4 +11,10 @@ describe('array_index', function () {
         const c = {uid: 'c'};
         assert.deepStrictEqual(array_index([a, b, c], v => v.uid), {a, b, c});
     });
+    it('should take the names of an object\'s own workings as keys', function () {
+        for (const uid of ['__proto__', 'constructor', 'toString']) {
+            const item = {uid};
+            assert.deepStrictEqual(array_index([item], v => v.uid), Object.fromEntries([[uid, item]]));
+        }
+    });
 });

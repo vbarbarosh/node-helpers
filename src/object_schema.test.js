@@ -12,4 +12,10 @@ describe('object_schema', function () {
         const expected = {aaa: 'number', bbb: ['number', 'string']};
         assert.deepStrictEqual(actual, expected);
     });
+    it('should keep a key named __proto__', function () {
+        const obj = JSON.parse('{"__proto__": {"aaa": 1}}');
+        const expected = JSON.parse('{"__proto__": {"aaa": "number"}}');
+        assert.deepStrictEqual(object_schema(obj), expected);
+        assert.deepStrictEqual(object_schema([obj]), [expected]);
+    });
 });

@@ -9,8 +9,10 @@ const identity = require('./identity');
  */
 function array_index(array, read = identity)
 {
-    const out = {};
+    // Filled without a prototype: there `__proto__` is a key like any other
+    const out = Object.create(null);
     array.forEach(v => out[read(v)] = v);
+    Object.setPrototypeOf(out, Object.prototype);
     return out;
 }
 
