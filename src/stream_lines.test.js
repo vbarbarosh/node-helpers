@@ -20,4 +20,8 @@ describe('stream_lines', function () {
         const out = await stream.Readable.from([]).pipe(stream_lines()).toArray();
         assert.deepStrictEqual(out, []);
     });
+    it('should not slow down on one large chunk without \\r', async function () {
+        const lines = await stream.Readable.from([`${'x'.repeat(63)}\n`.repeat(100000)]).pipe(stream_lines()).toArray();
+        assert.strictEqual(lines.length, 100000);
+    });
 });

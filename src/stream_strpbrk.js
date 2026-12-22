@@ -28,6 +28,8 @@ function stream_strpbrk(chars = '\r\n')
                 this.push(''.concat(...pending.splice(0)));
             }
 
+            // Where each delimiter comes next, -1 once there is no more of it
+            const next = chars.split('').map(v => str.indexOf(v, off));
             while (off < str.length) {
                 // skip consecutive delimiters
                 while (off < str.length) {
@@ -47,9 +49,11 @@ function stream_strpbrk(chars = '\r\n')
                 // find next delimiter
                 const delims = [];
                 for (let i = 0, end = chars.length; i < end; ++i) {
-                    const j = str.indexOf(chars[i], off);
-                    if (j !== -1) {
-                        delims.push(j);
+                    if (next[i] !== -1 && next[i] < off) {
+                        next[i] = str.indexOf(chars[i], off);
+                    }
+                    if (next[i] !== -1) {
+                        delims.push(next[i]);
                     }
                 }
 
