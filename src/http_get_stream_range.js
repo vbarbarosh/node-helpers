@@ -1,5 +1,5 @@
-const axios = require('axios');
 const format_thousands = require('./format_thousands');
+const http_get_stream = require('./http_get_stream');
 const parse_http_content_range = require('./parse_http_content_range');
 
 async function http_get_stream_range(url, first, last, options)
@@ -10,15 +10,13 @@ async function http_get_stream_range(url, first, last, options)
     if (a !== '' || b !== '') {
         headers.Range = `bytes=${a}-${b}`;
     }
-    const res = await axios.get(url, {responseType: 'stream', ...options, headers});
-    const out = res.data;
-    out.headers = res.headers;
+    const out = await http_get_stream(url, {...options, headers});
     try {
-        if (res.headers['content-range']) {
-            out.content_range = parse_http_content_range(res.headers['content-range']);
+        if (out.headers['content-range']) {
+            out.content_range = parse_http_content_range(out.headers['content-range']);
         }
-        else if (res.headers['content-length']) {
-            const len = +res.headers['content-length'];
+        else if (out.headers['content-length']) {
+            const len = +out.headers['content-length'];
             out.content_range = parse_http_content_range(`bytes 0-${len - 1}/${len}`);
         }
         else {

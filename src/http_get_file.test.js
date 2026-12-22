@@ -7,9 +7,10 @@ const fs_tempdir = require('./fs_tempdir');
 const fs_write = require('./fs_write');
 const http = require('http');
 const http_get_file = require('./http_get_file');
+const wait_while = require('./wait_while');
 
 describe('http_get_file', function () {
-    let base, server;
+    let base, refused, server;
 
     before(function (done) {
         server = http.createServer(function (req, res) {
@@ -23,6 +24,7 @@ describe('http_get_file', function () {
                 setTimeout(() => res.destroy(), 10);
                 break;
             default:
+                refused = req.socket;
                 res.statusCode = 404;
                 res.end();
                 break;
@@ -71,6 +73,7 @@ describe('http_get_file', function () {
         await fs_tempdir(async function (d) {
             const out_file = fs_path_resolve(d, 'out.bin');
             await assert.rejects(http_get_file(`${base}/missing`, out_file), /404/);
+            await wait_while(() => !refused.destroyed);
             assert.strictEqual(await fs_exists(out_file), false);
             assert.deepStrictEqual(await fs_readdir(d), []);
         });

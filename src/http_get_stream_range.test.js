@@ -2,11 +2,12 @@ const assert = require('assert');
 const http = require('http');
 const http_get_stream_range = require('./http_get_stream_range');
 const http_range_parse = require('./http_range_parse');
+const wait_while = require('./wait_while');
 
 const BODY = Buffer.from('0123456789'.repeat(100)); // 1000 bytes
 
 describe('http_get_stream_range', function () {
-    let base, request_headers, server;
+    let base, refused, request_headers, server;
 
     before(function (done) {
         server = http.createServer(function (request, response) {
@@ -46,6 +47,7 @@ describe('http_get_stream_range', function () {
                 response.end(BODY.subarray(100, 200));
                 break;
             default:
+                refused = request.socket;
                 response.writeHead(404);
                 response.end();
                 break;
@@ -100,6 +102,10 @@ describe('http_get_stream_range', function () {
     });
     it('should reject an unsatisfiable range', async function () {
         await assert.rejects(http_get_stream_range(`${base}/range`, 1000), /416/);
+    });
+    it('should close the connection when the server answers with an error', async function () {
+        await assert.rejects(http_get_stream_range(`${base}/404`, 0, 99), /404/);
+        await wait_while(() => !refused.destroyed);
     });
     it('should accept a chunked 200 response with an unknown total', async function () {
         const rs = await http_get_stream_range(`${base}/chunked`);
