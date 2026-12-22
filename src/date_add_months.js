@@ -13,7 +13,7 @@ function date_add_months(d, months)
     // > }
 
     const date0 = d.getDate();
-    d.setMonth(d.getMonth() + months);
+    d.setMonth(d.getMonth() + Number(months));
     if (d.getDate() !== date0) {
         d.setDate(0);
     }

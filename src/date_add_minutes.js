@@ -1,7 +1,8 @@
+const date_add_milliseconds = require('./date_add_milliseconds');
+
 function date_add_minutes(date, minutes)
 {
-    date.setMinutes(date.getMinutes() + minutes);
-    return date;
+    return date_add_milliseconds(date, minutes*60*1000);
 }
 
 module.exports = date_add_minutes;

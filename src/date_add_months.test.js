@@ -27,7 +27,8 @@ const items = [
     ['2024/03/01', '2023/02/01', -13, 'Negative Months Across Leap Year'],
     ['2000/01/01', '2030/01/01', 360, 'Multiple Decades'],
     ['1970/01/01', '2020/01/01', 600, 'Edge Case: Epoch Date'],
-    ['3000/01/01', '2900/01/01', -1200, 'Far Future Date']
+    ['3000/01/01', '2900/01/01', -1200, 'Far Future Date'],
+    ['2026/03/15', '2026/04/15', '1', 'Number as text']
 ];
 
 describe('date_add_months', function () {
