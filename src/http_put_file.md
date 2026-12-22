@@ -6,6 +6,9 @@ line and the response body. Errors reading the file reject too, even when
 the request is already in flight. A failed upload leaves nothing open: the
 file is closed, and what was not sent yet is not sent any more.
 
+A file that grows meanwhile is sent up to the size it had at the start; one
+that gets shorter, or was empty and no longer is, fails the upload.
+
 **Options:**
 - `headers` — extra request headers (`Content-Length` is always set).
 - `progress_upload(delta, ready, total)` — called on socket drain.

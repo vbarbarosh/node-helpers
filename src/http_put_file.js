@@ -53,7 +53,14 @@ async function http_put_file(url, file, options = {})
                 prev = ready;
             });
         }
-        const rs = fs.createReadStream(file);
+        // The file may change meanwhile. A server takes what comes after `total`
+        // bytes for the next request, and waits for ever for what is missing
+        const rs = fs.createReadStream(file, {end: Math.max(total - 1, 0)});
+        rs.on('end', function () {
+            if (rs.bytesRead !== total) {
+                request.destroy(new Error(`The file changed during the upload: ${rs.bytesRead} bytes read, not ${total}`));
+            }
+        });
         rs.on('error', function (error) {
             reject(error);
             request.destroy();
