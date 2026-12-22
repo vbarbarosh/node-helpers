@@ -134,7 +134,7 @@ describe('fastdl', function () {
             }
         });
     });
-    it('should download over sftp from a url with no fingerprint, as up to v3.79.2, with one warning for all its connections', async function () {
+    it('should download over sftp from a url with no fingerprint, as up to v3.79.2, without a warning', async function () {
         const server = await sftp_server_listen(content);
         const warnings = [];
         const listener = warning => warnings.push(warning);
@@ -156,7 +156,7 @@ describe('fastdl', function () {
 
                 assert(content.equals(await fs_read_buffer(file)));
                 assert(connections > 1, `connections: ${connections}`);
-                assert.deepStrictEqual(warnings.map(v => v.code), ['SFTP_HOST_KEY_NOT_VERIFIED']);
+                assert.deepStrictEqual(warnings, []);
                 await wait_while(() => server.closed() !== connections);
             });
         }

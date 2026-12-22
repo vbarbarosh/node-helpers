@@ -22,25 +22,10 @@ The host key is looked at before any credentials are sent:
 - another fingerprint than the one given: rejects with the code
   `ERR_SFTP_HOST_KEY_MISMATCH`, and `error.fingerprint` carries the one the
   server presented. Nothing is sent to that server;
-- no fingerprint: connects without verifying, as up to v3.79.2, and emits a
-  process warning with the code `SFTP_HOST_KEY_NOT_VERIFIED`. The warning
-  names the fingerprint the server presented, ready to be pinned once it is
-  confirmed to be the right server
-  (`ssh-keyscan example.com | ssh-keygen -lf -` prints the same). Whoever
-  answers at that address receives the password;
-- `fingerprint=any`: the same, said on purpose: any host key is accepted,
-  with a warning of the same code.
+- no fingerprint, or `fingerprint=any`: connects without verifying, as up to
+  v3.79.2. Whoever answers at that address receives the password.
 
-The warning comes once for a server in the life of the process, however many
-connections go to it:
-
-```js
-process.on('warning', function (warning) {
-    if (warning.code === 'SFTP_HOST_KEY_NOT_VERIFIED') {
-        // sftp_connect: the host key of example.com:22 is not verified, no fingerprint is given; it presented SHA256:...
-    }
-});
-```
+`ssh-keyscan example.com | ssh-keygen -lf -` prints the fingerprint to pin.
 
 The client keeps an `'error'` listener of its own for its whole life. ssh2
 can emit several errors for one failure (a handshake timeout, then
@@ -50,9 +35,9 @@ nobody listens to, as the second did up to v3.80.1. Once connected, a lost
 connection reaches the caller through its calls in flight, which fail, and
 the client's `'close'`.
 
-v3.80.0 and v3.80.1 refused a URL with no fingerprint
+v3.80.0 to v3.80.2 refused a URL with no fingerprint
 (`ERR_SFTP_HOST_KEY_NOT_PINNED`), which stopped every call written for an
-earlier 3.x; later versions connect again, with the warning.
+earlier 3.x; later versions connect again.
 
 **Under npm 12.** `ssh2` builds its encryption when it is installed, and
 npm 12 blocks an install script the project has not allowed. The install then
