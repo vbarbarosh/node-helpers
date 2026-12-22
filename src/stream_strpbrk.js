@@ -2,7 +2,8 @@ const stream = require('stream');
 const {StringDecoder} = require('string_decoder');
 
 /**
- * Split the input stream by consecutive delimiters in `chars`
+ * Split the input stream by consecutive delimiters in `chars`: a string or an
+ * array of single characters
  */
 function stream_strpbrk(chars = '\r\n')
 {
@@ -29,7 +30,10 @@ function stream_strpbrk(chars = '\r\n')
             }
 
             // Where each delimiter comes next, -1 once there is no more of it
-            const next = chars.split('').map(v => str.indexOf(v, off));
+            const next = [];
+            for (let i = 0, end = chars.length; i < end; ++i) {
+                next.push(str.indexOf(chars[i], off));
+            }
             while (off < str.length) {
                 // skip consecutive delimiters
                 while (off < str.length) {

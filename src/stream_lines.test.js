@@ -21,6 +21,7 @@ describe('stream_lines', function () {
         assert.deepStrictEqual(out, []);
     });
     it('should not slow down on one large chunk without \\r', async function () {
+        this.timeout(2000);
         const lines = await stream.Readable.from([`${'x'.repeat(63)}\n`.repeat(100000)]).pipe(stream_lines()).toArray();
         assert.strictEqual(lines.length, 100000);
     });

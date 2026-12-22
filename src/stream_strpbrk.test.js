@@ -15,6 +15,8 @@ const items = [
     ['abc → abc', '|', ['a', 'b', 'c'], ['abc']],
     ['a|b;c', '|;', ['a|b;c'], ['a', 'b', 'c']],
     ['a|b;c', '|;', ['a|b', ';c'], ['a', 'b', 'c']],
+    ['a|b;c by an array', ['|', ';'], ['a|b;c'], ['a', 'b', 'c']],
+    ['a|b;c in two chunks by an array', ['|', ';'], ['a|b', ';c'], ['a', 'b', 'c']],
     ['Buffer(a) → a', '|', ['a'].map(Buffer.from), ['a']],
     ['Buffer(a|b) → a,b', '|', ['a|b'].map(Buffer.from), ['a', 'b']],
 ];

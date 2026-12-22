@@ -170,6 +170,7 @@ describe('format_error_report', function () {
         assert.ok(b.includes('at fetch (node:internal/deps/undici/undici:1:1)'), b);
     });
     it('should not slow down on a long word', function () {
+        this.timeout(2000);
         const word = 'deadbeef01'.repeat(10000);
         assert.ok(format_error_report(new Error(word)).includes(word));
     });
