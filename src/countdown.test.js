@@ -15,7 +15,7 @@ describe('countdown', function () {
         assert(calls >= 2, `calls=${calls}`);
     });
     it('should reject with Timeout', async function () {
-        await assert.rejects(countdown({value: new Promise(() => {}), timeout: 30, tick_ms: 10}), /^Error: Timeout$/);
+        await reject_ms({timeout: 30, tick_ms: 10});
     });
     it('should reject on time, not at the next tick', async function () {
         // Whether a call was late depended on the part of a millisecond it began in
@@ -90,10 +90,19 @@ describe('countdown', function () {
     });
 });
 
-// After how many milliseconds a countdown for something that never comes rejects
+// After how many milliseconds a countdown for something that never comes rejects.
+// One that does not is ended after a second: a test that fails still has to put
+// the clock back, and a countdown that goes on would keep the run from ending
 async function reject_ms(options)
 {
+    const ctx = {value: new Promise(() => {}), ...options};
     const begin = performance.now();
-    await assert.rejects(countdown({value: new Promise(() => {}), ...options}), /^Error: Timeout$/);
+    const timer = setTimeout(() => ctx.reject(new Error('no Timeout within a second')), 1000);
+    try {
+        await assert.rejects(countdown(ctx), /^Error: Timeout$/);
+    }
+    finally {
+        clearTimeout(timer);
+    }
     return performance.now() - begin;
 }
