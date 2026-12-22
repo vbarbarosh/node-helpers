@@ -2,6 +2,7 @@ const fs = require('fs');
 const fs_path_resolve = require('./fs_path_resolve');
 const fs_path_tempdir = require('./fs_path_tempdir');
 const fs_rmrf = require('./fs_rmrf');
+const ignore = require('./ignore');
 const util = require('util');
 
 // https://nodejs.org/api/util.html#util_util_promisify_original
@@ -48,7 +49,7 @@ async function fs_tempdir(fn)
 async function sigint()
 {
     for (const clean of [...cleanups]) {
-        await clean().catch(function () {/* ignore */});
+        await clean().catch(ignore);
     }
     // https://stackoverflow.com/questions/14031763/doing-a-cleanup-action-just-before-node-js-exits#comment68567869_21947851
     process.kill(process.pid, 'SIGINT');

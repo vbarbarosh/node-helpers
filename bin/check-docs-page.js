@@ -8,6 +8,7 @@ const child_process = require('child_process');
 const cli = require('@vbarbarosh/node-helpers/src/cli');
 const fs = require('fs');
 const http = require('http');
+const ignore = require('@vbarbarosh/node-helpers/src/ignore');
 const os = require('os');
 const path = require('path');
 const pkg = require('../package.json');
@@ -146,7 +147,7 @@ async function read_page(chrome, profile, url)
         // kill it only when it does not
         const timer = setTimeout(() => proc.kill('SIGKILL'), 5000);
         if (send) {
-            send('Browser.close').catch(function () {/* it is going away */});
+            send('Browser.close').catch(ignore); // it is going away
         }
         else {
             proc.kill('SIGKILL');

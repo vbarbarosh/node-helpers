@@ -4,6 +4,7 @@ const fs_path_dirname = require('./fs_path_dirname');
 const fs_path_resolve = require('./fs_path_resolve');
 const fs_rename = require('./fs_rename');
 const fs_rmf = require('./fs_rmf');
+const ignore = require('./ignore');
 
 async function fs_write_atomic(file, data, options)
 {
@@ -18,7 +19,7 @@ async function fs_write_atomic(file, data, options)
         await fs_rename(temp_file, target);
     }
     catch (error) {
-        await fs_rmf(temp_file).catch(() => {});
+        await fs_rmf(temp_file).catch(ignore);
         throw error;
     }
     await sync_dir(dir);
@@ -33,7 +34,7 @@ async function write_synced(file, data, options, stat)
     try {
         if (stat) {
             // Best effort: gives back what the umask took, some volumes have no permissions.
-            await handle.chmod(mode).catch(() => {});
+            await handle.chmod(mode).catch(ignore);
         }
         await handle.writeFile(data, options);
         await handle.sync();

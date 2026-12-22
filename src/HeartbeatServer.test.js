@@ -3,6 +3,7 @@ const assert = require('assert');
 const fs = require('fs');
 const fs_assert_file_socket = require('./fs_assert_file_socket');
 const fs_path_dirname = require('./fs_path_dirname');
+const ignore = require('./ignore');
 const net = require('net');
 const ping_socket = require('./ping_socket');
 const wait_while = require('./wait_while');
@@ -104,7 +105,7 @@ describe('HeartbeatServer', function () {
             server.on('warning', function () {});
             await fs_assert_file_socket(server.socket_path);
             const socket_path = server.socket_path;
-            const timer = setInterval(() => ping_socket(socket_path, '').catch(function () {}), 20);
+            const timer = setInterval(() => ping_socket(socket_path, '').catch(ignore), 20);
             try {
                 await assert.rejects(server.promise(), /No heartbeat/);
             }
