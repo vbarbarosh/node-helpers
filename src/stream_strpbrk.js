@@ -26,7 +26,7 @@ function stream_strpbrk(chars = '\r\n')
             }
 
             if (off && pending.length) {
-                this.push(''.concat(...pending.splice(0)));
+                this.push(pending.splice(0).join(''));
             }
 
             // Where each delimiter comes next, -1 once there is no more of it
@@ -73,7 +73,7 @@ function stream_strpbrk(chars = '\r\n')
 
                 delims.sort(fcmp);
                 pending.push(str.slice(off, delims[0]));
-                this.push(''.concat(...pending.splice(0)));
+                this.push(pending.splice(0).join(''));
                 off = delims[0];
             }
             callback();
@@ -84,7 +84,7 @@ function stream_strpbrk(chars = '\r\n')
                 pending.push(tail);
             }
             if (pending.length) {
-                this.push(''.concat(...pending.splice(0)));
+                this.push(pending.splice(0).join(''));
             }
             callback();
         },

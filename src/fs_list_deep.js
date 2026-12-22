@@ -11,7 +11,10 @@ async function fs_list_deep(path = '.')
         out.push(fi);
         if (fi.isDirectory()) {
             const names = await fs_readdir(fi.pathname);
-            queue.push(...names.map(v => fs_path_join(fi.pathname, v)));
+            // Not push(...names): a call takes some 125,000 arguments at most
+            for (const name of names) {
+                queue.push(fs_path_join(fi.pathname, name));
+            }
         }
     }
     return out;

@@ -9,11 +9,7 @@ async function fs_find(pathname = '.')
     if (fi.isDirectory()) {
         const names = await fs_readdir(pathname);
         const rows = await Promise.all(names.map(v => fs_find(fs_path_resolve(pathname, v))));
-        const out = [fi];
-        for (let i = 0, end = rows.length; i < end; ++i) {
-            out.push(...rows[i]);
-        }
-        return out;
+        return [fi, ...rows.flat()];
     }
     return [fi];
 }

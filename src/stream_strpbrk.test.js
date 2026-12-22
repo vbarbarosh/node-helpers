@@ -22,6 +22,12 @@ const items = [
 ];
 
 describe('stream_strpbrk', function () {
+    it('should put together a token that comes in very many chunks', async function () {
+        this.timeout(20000);
+        const chunks = Array(150000).fill('x');
+        const tokens = await stream.Readable.from(chunks).pipe(stream_strpbrk()).toArray();
+        assert.deepStrictEqual(tokens, [chunks.join('')]);
+    });
     items.forEach(function ([title, delimiters, input, expected]) {
         it(title, async function () {
             const actual = await stream.Readable.from(input).pipe(stream_strpbrk(delimiters)).toArray();

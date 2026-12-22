@@ -16,7 +16,10 @@ async function fs_lsr(pathname = '.')
         const all = await Promise.all(names.map(v => fs_lsr(fs_path_join(pathname, v))));
         for (let i = 0, end = all.length; i < end; ++i) {
             const rows = all[i];
-            ret.push(...rows);
+            // Not push(...rows): a call takes some 125,000 arguments at most
+            for (const row of rows) {
+                ret.push(row);
+            }
             fi.content_size += rows[0].content_size;
         }
     }
