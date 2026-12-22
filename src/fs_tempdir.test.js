@@ -21,6 +21,19 @@ describe('fs_tempdir', function () {
         }), /boom/);
         assert.ok(!fs.existsSync(dir));
     });
+    it('should throw the error of fn when the directory cannot be removed either', async function () {
+        if (is_root()) {
+            this.skip();
+        }
+        const boom = new Error('boom');
+        await assert.rejects(fs_tempdir_unremovable(() => Promise.reject(boom)), v => v === boom);
+    });
+    it('should resolve with the fn result when the directory cannot be removed', async function () {
+        if (is_root()) {
+            this.skip();
+        }
+        assert.strictEqual(await fs_tempdir_unremovable(() => 'result1'), 'result1');
+    });
     it('should share a single SIGINT listener across concurrent calls', async function () {
         const before = process.listenerCount('SIGINT');
         const seen = [];
@@ -31,3 +44,27 @@ describe('fs_tempdir', function () {
         assert.strictEqual(process.listenerCount('SIGINT'), before);
     });
 });
+
+async function fs_tempdir_unremovable(fn)
+{
+    let dir;
+    try {
+        return await fs_tempdir(async function (d) {
+            dir = d;
+            fs.mkdirSync(`${d}/readonly`);
+            fs.writeFileSync(`${d}/readonly/stays.txt`, '');
+            fs.chmodSync(`${d}/readonly`, 0o555);
+            return fn();
+        });
+    }
+    finally {
+        fs.chmodSync(`${dir}/readonly`, 0o755);
+        fs.rmSync(dir, {recursive: true});
+    }
+}
+
+// Permissions do not stop root
+function is_root()
+{
+    return process.getuid?.() === 0;
+}

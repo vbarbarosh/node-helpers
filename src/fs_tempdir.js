@@ -29,7 +29,8 @@ async function fs_tempdir(fn)
         out = await fn(d);
     }
     finally {
-        await clean();
+        // A directory that stays must not hide the result of fn, or its error
+        await clean().catch(ignore);
     }
     return out;
 
