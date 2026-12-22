@@ -24,4 +24,11 @@ describe('ignore_enoent', function () {
             await assert.rejects(fs.promises.lstat(fs_path_join(d, 'caf\uFFFD')).catch(ignore_enoent), {code: 'ENOENT'});
         });
     });
+    it('should take a missing file for no failure in a folder with U+FFFD in its name', async function () {
+        await fs_tempdir(async function (d) {
+            const dir = fs_path_join(d, 'caf\uFFFD');
+            await fs.promises.mkdir(dir);
+            assert.strictEqual(await fs.promises.lstat(fs_path_join(dir, 'none')).catch(ignore_enoent), undefined);
+        });
+    });
 });

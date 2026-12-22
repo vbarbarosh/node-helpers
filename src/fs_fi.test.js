@@ -39,4 +39,16 @@ describe('fs_fi', function () {
             assert.strictEqual(fi.target_fi, null);
         });
     });
+    it('should describe a link that may not be read, without its target', async function () {
+        // A process of another user: its link is there, but only for that user
+        const link = '/proc/1/exe';
+        const error = await fs.promises.readlink(link).catch(e => e);
+        if (error.code !== 'EACCES') {
+            this.skip();
+        }
+        const fi = await fs_fi(link);
+        assert.deepStrictEqual(fi.flags, ['is_symbolic_link']);
+        assert.strictEqual(fi.target, null);
+        assert.strictEqual(fi.target_fi, null);
+    });
 });

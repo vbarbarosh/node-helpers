@@ -30,6 +30,36 @@ for (const listing of [fs_list, fs_ls, fs_find, fs_list_deep, fs_lsr]) {
                 assert.deepStrictEqual(await basenames(d), ['a.txt', 'z.txt']);
             });
         });
+        it('should leave out a link that is removed before it is read', async function () {
+            await with_files(['a.txt'], async function (d) {
+                const link = fs_path_join(d, 'gone');
+                fs.symlinkSync('a.txt', link);
+                fs.promises.lstat = async function (path, ...args) {
+                    const fi = await lstat(path, ...args);
+                    if (path === link) {
+                        fs.rmSync(link);
+                    }
+                    return fi;
+                };
+                assert.deepStrictEqual(await basenames(d), ['a.txt']);
+            });
+        });
+        it('should list a file that takes the place of a link before that is read', async function () {
+            await with_files(['a.txt'], async function (d) {
+                const link = fs_path_join(d, 'changed');
+                fs.symlinkSync('a.txt', link);
+                fs.promises.lstat = async function (path, ...args) {
+                    const fi = await lstat(path, ...args);
+                    if (path === link && fi.isSymbolicLink()) {
+                        fs.rmSync(link);
+                        fs.writeFileSync(link, '');
+                    }
+                    return fi;
+                };
+                const changed = (await listing(d)).find(v => v.basename === 'changed');
+                assert.deepStrictEqual(changed.flags, ['is_file']);
+            });
+        });
         if (is_deep) {
             it('should leave out a folder that is removed before it is read', async function () {
                 await with_files(['a.txt', 'gone/b.txt', 'stays/c.txt'], async function (d) {
@@ -55,6 +85,21 @@ for (const listing of [fs_list, fs_ls, fs_find, fs_list_deep, fs_lsr]) {
                 assert.deepStrictEqual(await basenames(d), ['a.txt', 'link']);
                 const link = (await listing(d)).find(v => v.basename === 'link');
                 assert.strictEqual(link.target, '/closed/file');
+                assert.strictEqual(link.target_fi, null);
+            });
+        });
+        it('should list a link that cannot be read', async function () {
+            await with_files(['a.txt', 'link'], async function (d) {
+                fs.promises.lstat = async function (path, ...args) {
+                    const fi = await lstat(path, ...args);
+                    if (path.endsWith('link')) {
+                        // A file: reading it as a link fails with EINVAL
+                        fi.mode = fs.constants.S_IFLNK;
+                    }
+                    return fi;
+                };
+                const link = (await listing(d)).find(v => v.basename === 'link');
+                assert.strictEqual(link.target, null);
                 assert.strictEqual(link.target_fi, null);
             });
         });

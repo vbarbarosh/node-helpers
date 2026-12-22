@@ -13,8 +13,23 @@ async function fs_fi(pathname)
     flags(fi);
     if (fi.isSymbolicLink()) {
         fi.target = null;
+        fi.target_fi = null;
         try {
             fi.target = await fs_readlink(fi.pathname);
+        }
+        catch (error) {
+            // Something else may have taken the place of the link since lstat
+            if (error.code === 'EINVAL' && !(await fs_lstat(pathname)).isSymbolicLink()) {
+                return fs_fi(pathname);
+            }
+            // A link that cannot be read is an entry all the same. ENOENT goes
+            // on: here it is the link itself that has been removed
+            if (!['EACCES', 'EINVAL', 'EPERM'].includes(error.code)) {
+                throw error;
+            }
+            return fi;
+        }
+        try {
             const target_pathname = fs_path_resolve(fs_path_dirname(pathname), fi.target);
             fi.target_fi = await fs_lstat(target_pathname);
             fi.target_fi.pathname = target_pathname;
