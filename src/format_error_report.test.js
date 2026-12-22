@@ -202,6 +202,101 @@ describe('format_error_report', function () {
         assert.ok(out.includes('x'.repeat(10240)), out);
         assert.ok(!out.includes('x'.repeat(10241)), out);
     });
+    describe('what led to an error', function () {
+        it('should be reported down to the first cause', function () {
+            const refused = Object.assign(new Error('connect ECONNREFUSED'), {code: 'ECONNREFUSED'});
+            const report = report_json(new Error('import failed', {cause: new Error('query failed', {cause: refused})}));
+            assert.strictEqual(report.cause.message, 'query failed');
+            assert.strictEqual(report.cause.cause.message, 'connect ECONNREFUSED');
+            assert.strictEqual(report.cause.cause.code, 'ECONNREFUSED');
+            assert.ok(report.cause.cause.stack.length > 1);
+        });
+        it('should be reported when it is a text, and masked', function () {
+            assert.deepStrictEqual(report_json(new Error('failed', {cause: 'https://joe:SECRET@a.invalid/'})).cause, {message: 'https://***@a.invalid/'});
+        });
+        it('should be reported for every error of an AggregateError', function () {
+            const report = report_json(new AggregateError([new Error('mirror a: 404'), 'mirror b: timeout', null], 'all failed'));
+            assert.strictEqual(report.message, 'all failed');
+            assert.deepStrictEqual(report.errors.map(v => v.message), ['mirror a: 404', 'mirror b: timeout', 'null']);
+        });
+        it('should be reported with the answer when it is an axios error', function () {
+            const report = report_json(new Error('sign-in failed', {cause: axios_error({data: {error: 'invalid_grant'}})}));
+            assert.ok(report.cause.includes('GET https://example.invalid/token'), report.cause);
+            assert.ok(report.cause.includes('    "error": "invalid_grant"'), report.cause);
+        });
+        it('should be reported after the stack of an axios error', function () {
+            // A host with two addresses: before 1.21 axios copies no more than the empty message
+            const refused = new AggregateError(['::1', '127.0.0.1'].map(v => new Error(`connect ECONNREFUSED ${v}:80`)));
+            const copied = Object.assign(new axios.AxiosError('', 'ECONNREFUSED', {url: 'http://localhost/'}), {name: 'AggregateError', cause: refused});
+            assert.deepStrictEqual(report_causes(copied).errors.map(v => v.message), ['connect ECONNREFUSED ::1:80', 'connect ECONNREFUSED 127.0.0.1:80']);
+            // As the fetch adapter of axios has it
+            const network = Object.assign(new axios.AxiosError('Network Error', 'ERR_NETWORK', {url: '/a'}), {cause: new Error('getaddrinfo ENOTFOUND')});
+            assert.strictEqual(report_causes(network).cause.message, 'getaddrinfo ENOTFOUND');
+        });
+        it('should not be reported again when it is what axios copied', function () {
+            const error = axios.AxiosError.from(new Error('socket hang up'), 'ECONNRESET', {url: '/a'});
+            assert.strictEqual(error.cause.message, 'socket hang up');
+            assert.ok(!format_error_report(error).includes('--- CAUSE ---'));
+            error.cause.cause = error;
+            assert.ok(!format_error_report(error).includes('--- CAUSE ---'));
+            error.cause.cause = new Error('read ECONNRESET');
+            assert.strictEqual(report_causes(error).cause.message, 'read ECONNRESET');
+        });
+        it('should be ten errors at most, of a long chain', function () {
+            let error = new Error('the first');
+            for (let i = 1; i < 20000; ++i) {
+                error = new Error(`caused by ${i}`, {cause: error});
+            }
+            let count = 0;
+            let report = report_json(error);
+            for (; report.message; report = report.cause) {
+                count++;
+            }
+            assert.deepStrictEqual([count, report], [10, '… and 1 more']);
+        });
+        it('should be ten errors at most, of many at once', function () {
+            const errors = Array.from({length: 10000}, (v, i) => new Error(`item ${i}`));
+            errors[0].cause = new Error('disk full');
+            const report = report_json(new AggregateError(errors, 'import failed'));
+            assert.deepStrictEqual(report.errors.map(v => v.message ?? v), [0, 1, 2, 3, 4, 5, 6, 7].map(v => `item ${v}`).concat('… and 9992 more'));
+            assert.strictEqual(report.errors[0].cause.message, 'disk full');
+        });
+        it('should be given once when it leads back to itself', function () {
+            const error = new Error('head');
+            const tail = new Error('tail', {cause: error});
+            error.cause = tail;
+            error.errors = [error, tail];
+            const {cause, errors} = report_json(error);
+            assert.deepStrictEqual([cause.message, cause.cause, errors.length, errors[0].message], ['tail', undefined, 1, 'tail']);
+        });
+    });
+    it('should report a thrown value that is no error', function () {
+        assert.deepStrictEqual(report_json('upstream timeout'), {message: 'upstream timeout'});
+        assert.deepStrictEqual(report_json(42), {message: '42'});
+        assert.deepStrictEqual(report_json({status: 507, reason: 'disk full', password: 'SECRET'}), {
+            message: 'n/a',
+            value: {status: 507, reason: 'disk full', password: '***'},
+        });
+        assert.deepStrictEqual(report_json({id: 1n, message: 'lost'}), {message: 'lost', value: 'n/a (Do not know how to serialize a BigInt)'});
+    });
+    it('should not take an error with a config of its own for an axios error', function () {
+        const report = report_json(Object.assign(new Error('pool is empty'), {code: 'E_POOL', config: {host: 'db'}}));
+        assert.strictEqual(report.code, 'E_POOL');
+        assert.strictEqual(report.message, 'pool is empty');
+    });
+    it('should report the answer that the error of another library has', function () {
+        const response = {status: 403, statusText: 'Forbidden', data: {reason: 'quota', token: 'SECRET'}};
+        const report = report_json(Object.assign(new Error('failed'), {code: 'E_API', response}));
+        assert.strictEqual(report.code, 'E_API');
+        assert.strictEqual(report.response.join('\n'), '403 Forbidden\n\n{\n    "reason": "quota",\n    "token": "***"\n}');
+        // Of fetch(): its body is a stream
+        assert.deepStrictEqual(report_json(Object.assign(new Error('failed'), {response: new Response('x', {status: 503})})).response, ['503', '', 'n/a']);
+        // A body of its own under this name
+        assert.strictEqual(report_json(Object.assign(new Error('failed'), {response: {status: 'error'}})).response, undefined);
+    });
+    it('should not break on a stack that is no text', function () {
+        assert.deepStrictEqual(report_json(Object.assign(new Error('odd'), {stack: ['a', 'b']})).stack, ['a,b']);
+    });
     describe('the answer of an axios error', function () {
         it('should be written as JSON when it is JSON', function () {
             const data = {error: 'invalid_grant', details: [{field: 'user', valid: false}]};
@@ -234,10 +329,25 @@ describe('format_error_report', function () {
     });
 });
 
+function report_json(error)
+{
+    return JSON.parse(format_error_report(error));
+}
+
+// What the report on an axios error has after its CAUSE line
+function report_causes(error)
+{
+    return JSON.parse(format_error_report(error).split('--- CAUSE ---')[1]);
+}
+
 // What the report has between its RESPONSE and its STACK line
 function report_answer(response)
 {
+    return format_error_report(axios_error(response)).split('--- RESPONSE ---\n\n')[1].split('\n\n--- STACK ---')[0];
+}
+
+function axios_error(response)
+{
     const config = {method: 'get', url: 'https://example.invalid/token', headers: {}};
-    const error = new axios.AxiosError('failed', 'ERR_BAD_REQUEST', config, null, {status: 401, statusText: 'Unauthorized', config, ...response});
-    return format_error_report(error).split('--- RESPONSE ---\n\n')[1].split('\n\n--- STACK ---')[0];
+    return new axios.AxiosError('failed', 'ERR_BAD_REQUEST', config, null, {status: 401, statusText: 'Unauthorized', config, ...response});
 }

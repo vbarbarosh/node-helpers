@@ -6,9 +6,20 @@ errors get special treatment; everything else becomes indented JSON.
   report with `--- REQUEST ---` (method, url, headers), `--- RESPONSE ---`
   (status, first 10240 chars of body; a JSON body is written as JSON), and
   `--- STACK ---` sections.
-- Axios error without a response (`error.config`) — same, minus the RESPONSE section.
-- Any other truthy error — JSON with `code`, `name`, `message`, and `stack`
-  split into an array of lines (circular-safe via `json_stringify_safe`).
+- Axios error without a response (`error.config`) — same, minus the RESPONSE
+  section.
+- What led to an Axios error — a `--- CAUSE ---` section after the stack, JSON
+  as below. None when it only says the same again: Axios copies the error it
+  caught.
+- Any other error — JSON with `code`, `name`, `message`, and `stack` split into
+  an array of lines; `response`, the status and the body, when it has one; then
+  in the same form what led to it: `cause`, and the `errors` of an
+  `AggregateError`. An Axios error among them is given as the lines of its own
+  report. Ten errors in all: `… and 37 more` stands for the others.
+- A thrown value that is no error — a text or a number is the `message`; a
+  plain object is given as `value`, its secrets masked.
+- Any other property of an error is left out: it may hold a password, as the
+  `input` of an invalid URL does.
 - Falsy error — `{"error":null}`-style JSON; `undefined` is reported as the
   string `'---undefined---'`.
 

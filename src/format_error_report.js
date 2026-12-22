@@ -2,6 +2,10 @@ const json_stringify_safe = require('./json_stringify_safe');
 
 const MASK = '***';
 
+// A log takes only so much of one report, and an AggregateError may hold
+// thousands of errors
+const MAX_ERRORS = 10;
+
 // Header names (lower-cased) whose value is masked in the report
 const SENSITIVE_HEADERS = new Set([
     'api-key',
@@ -70,28 +74,101 @@ function format_error_report(error)
     if (!error) {
         return json_stringify_safe({error: error === undefined ? '---undefined---' : error});
     }
+    const report = fm_error(error);
+    return typeof report === 'string' ? report : json_stringify_safe(report, null, 4);
+}
 
-    if (error.response?.status && (error.response.config || error.config)) {
-        return fm_axios_response(error);
+/**
+ * The report on an error and on what led to it: a text for an axios error,
+ * the fields of any other. `parents` are the errors it led to: one that leads
+ * back to itself is given once.
+ */
+function fm_error(error, parents = [], budget = {errors: MAX_ERRORS})
+{
+    budget.errors -= 1;
+    if (!error || typeof error !== 'object') {
+        // throw 'some text'
+        return {message: mask_text(String(error))};
     }
-
-    if (error.config) {
-        return fm_axios_config(error);
+    const axios_report = fm_axios_error(error);
+    if (axios_report) {
+        return axios_report + fm_axios_cause(error, parents, budget);
     }
-
-    return json_stringify_safe({
+    const out = {
         code: error.code,
         name: error.name,
         message: mask_text(error.message ?? 'n/a'),
-        stack: error.stack && mask_text(error.stack).split(/\n\s*/)
-    }, null, 4);
+        stack: error.stack && mask_text(String(error.stack)).split(/\n\s*/),
+    };
+    if (typeof error.response?.status === 'number') {
+        // Of another library than axios, which does not say what was asked
+        out.response = fm_answer(error.response).split('\n');
+    }
+    if (is_parsed_json(error)) {
+        // throw {status: 507, reason: 'disk full'}
+        out.value = mask_parsed_json(error);
+    }
+    Object.assign(out, fm_causes(error, parents, budget));
+    return out;
+}
+
+// What led to an error: its `cause`, and the `errors` of an AggregateError
+function fm_causes(error, parents, budget)
+{
+    const out = {};
+    const seen = [...parents, error];
+    if (error.cause && !seen.includes(error.cause)) {
+        out.cause = fm_errors([error.cause], seen, budget)[0];
+    }
+    if (Array.isArray(error.errors)) {
+        out.errors = fm_errors(error.errors.filter(v => !seen.includes(v)), seen, budget);
+    }
+    return out;
+}
+
+// As many of the errors as the report has room for, and the number of the others
+function fm_errors(errors, parents, budget)
+{
+    const out = [];
+    for (const error of errors) {
+        if (budget.errors === 0) {
+            out.push(`… and ${errors.length - out.length} more`);
+            break;
+        }
+        const report = fm_error(error, parents, budget);
+        out.push(typeof report === 'string' ? report.trim().split('\n') : report);
+    }
+    return out;
+}
+
+// The report on an axios error, null for any other
+function fm_axios_error(error)
+{
+    if (error.response?.status && (error.response.config || error.config)) {
+        return fm_axios_response(error);
+    }
+    // Errors of other libraries may have a `config` of their own
+    if (error.config && (error.isAxiosError || error.config.url)) {
+        return fm_axios_config(error);
+    }
+    return null;
+}
+
+/**
+ * What led to an axios error, a section after its stack. Axios copies the
+ * error it caught: of a cause that says the same, only what led to it is new.
+ */
+function fm_axios_cause(error, parents, budget)
+{
+    const cause = error.cause;
+    const is_copied = cause && cause.name === error.name && (!cause.message || cause.message === error.message);
+    const causes = is_copied ? fm_causes(cause, [...parents, error], budget) : fm_causes(error, parents, budget);
+    return Object.keys(causes).length ? `\n--- CAUSE ---\n\n${json_stringify_safe(causes, null, 4)}\n` : '';
 }
 
 function fm_axios_response(error)
 {
     const config = error.response.config || error.config;
-    // HTTP/2 has no reason phrase, and some servers send none
-    const status = `${error.response.status} ${error.response.statusText || ''}`.trim();
     return `
 ${mask_text(error.message ?? 'n/a')}
 
@@ -103,9 +180,7 @@ ${JSON.stringify(mask_headers(config.headers||{}), null, 4).slice(1, -1).replace
 
 --- RESPONSE ---
 
-${status}
-
-${fm_body(error.response.data).slice(0, 10240) || 'n/a'}
+${fm_answer(error.response)}
 
 --- STACK ---
 
@@ -128,6 +203,14 @@ ${JSON.stringify(mask_headers(error.config.headers||{}), null, 4).slice(1, -1).r
 
 ${mask_text(error.stack ?? 'n/a')}
 `.trimStart();
+}
+
+// The status of an answer and the beginning of its body
+function fm_answer(response)
+{
+    // HTTP/2 has no reason phrase, and some servers send none
+    const status = `${response.status} ${response.statusText || ''}`.trim();
+    return `${status}\n\n${fm_body(response.data).slice(0, 10240) || 'n/a'}`;
 }
 
 /**
@@ -257,7 +340,7 @@ function mask_parsed_json(data)
         return JSON.parse(json_stringify_safe(data, mask));
     }
     catch (error) {
-        // nested too deep: the report goes on without it
+        // nested too deep, or a BigInt: the report goes on without it
         return `n/a (${error.message})`;
     }
     function mask(name, value) {
