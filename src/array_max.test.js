@@ -14,6 +14,17 @@ describe('array_max', function () {
         assert.deepStrictEqual(array_max([1, NaN, 5]), 5);
         assert.deepStrictEqual(array_max([NaN]), null);
     });
+    it('should pass over an item with no weight, wherever it stands', function () {
+        const best = {score: 5};
+        const other = {score: 2};
+        for (const score of [undefined, null, NaN, new Date(NaN)]) {
+            const none = {score};
+            for (const items of [[none, best, other], [best, none, other], [other, best, none]]) {
+                assert.strictEqual(array_max(items, v => v.score), best);
+            }
+            assert.strictEqual(array_max([none], v => v.score), null);
+        }
+    });
     it('should handle strings', function () {
         const items = [
             {id: 1, time: '2025-08-08T05:03:13+00:00'},

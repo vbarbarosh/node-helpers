@@ -10,9 +10,9 @@ function array_max(array, read = identity)
     let seeded = false;
     array.forEach(function (item) {
         const weight = read(item);
-        // NaN compares false with everything: seeding max with it would
-        // make every subsequent comparison fail
-        if (Number.isNaN(weight)) {
+        // An item with no weight is passed over: undefined and NaN compare false
+        // with everything, so as the first one it would win over all others
+        if (is_missing(weight)) {
             return;
         }
         if (!seeded || max < weight) {
@@ -22,6 +22,18 @@ function array_max(array, read = identity)
         }
     });
     return out;
+}
+
+// undefined, null, NaN, an invalid date
+function is_missing(value)
+{
+    if (value === undefined || value === null) {
+        return true;
+    }
+    if (value instanceof Date) {
+        return Number.isNaN(value.getTime());
+    }
+    return Number.isNaN(value);
 }
 
 module.exports = array_max;
