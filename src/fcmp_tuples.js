@@ -9,7 +9,9 @@ function fcmp_tuples(a, b, fcmp = fcmp_default)
             return tmp;
         }
     }
-    return 0;
+    // Equal so far: were a shorter one equal to every longer one, [1, 2] and
+    // [1, 3] would stay in any order around [1]
+    return a.length - b.length;
 }
 
 module.exports = fcmp_tuples;

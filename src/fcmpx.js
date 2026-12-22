@@ -1,6 +1,5 @@
 const fcmp_default = require('./fcmp_default');
 const fcmp_default_desc = require('./fcmp_default_desc');
-const identity = require('./identity');
 
 const MISSING = Symbol('fcmpx.missing');
 
@@ -19,7 +18,7 @@ function fcmpx(expr)
 {
     if (typeof expr === 'string') {
         if (expr.includes(',')) {
-            return fcmpx(expr.split(','));
+            return fcmpx(expr.split(',').map(v => v.trim()));
         }
         return fcmpx_compile(expr);
     }
@@ -77,7 +76,7 @@ function fcmpx_parse(expr)
 function fcmpx_compile_read(read)
 {
     if (read === undefined || read === '' || read === '.') {
-        return identity;
+        return v => v ?? MISSING;
     }
     if (typeof read === 'function') {
         return function (value) {
@@ -104,17 +103,29 @@ function fcmpx_compile_read(read)
 function fcmp_wrapper(fcmp)
 {
     return function (a, b) {
-        if (a === MISSING) {
-            if (b === MISSING) {
+        if (is_missing(a)) {
+            if (is_missing(b)) {
                 return 0;
             }
             return 1;
         }
-        if (b === MISSING) {
+        if (is_missing(b)) {
             return -1;
         }
         return fcmp(a, b);
     };
+}
+
+// NaN and an invalid date have no place among the others either
+function is_missing(value)
+{
+    if (value === MISSING) {
+        return true;
+    }
+    if (value instanceof Date) {
+        return Number.isNaN(value.getTime());
+    }
+    return Number.isNaN(value);
 }
 
 module.exports = fcmpx;

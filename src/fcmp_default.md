@@ -17,6 +17,10 @@ This is the default comparator behind `array_sort`, `array_sort_other`,
 strict UTF-16 code-unit ordering of digit-bearing strings use `fcmp_utf8_bin`;
 for locale-aware ordering use the `fcmp_utf8_*` family.
 
+Missing values — `undefined`, `null`, `NaN`, an invalid date — go last, and are
+equal to each other. In `fcmp_default_desc`, the mirror, they go first; `fcmpx`
+keeps them last in either direction.
+
 Caveats:
 
 - Equal digit values with different padding order by padding: `'2' < '02'`

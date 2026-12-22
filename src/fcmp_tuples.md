@@ -9,9 +9,8 @@ fcmp_tuples(a, b, fcmp = fcmp_default)
 
 ```js
 [[2, 1], [1, 2], [1, 1]].sort(fcmp_tuples)  // [1,1] [1,2] [2,1]
-fcmp_tuples([1], [1, 2])                    // 0 — length is not a tiebreaker
+[[1, 2], [1]].sort(fcmp_tuples)             // [1] [1,2]
 ```
 
-Only the first `Math.min(a.length, b.length)` items are compared: a shorter
-tuple that is a prefix of a longer one compares as equal (unlike string
-comparison, where `'a' < 'ab'`).
+A shorter tuple that is a prefix of a longer one goes before it, as `'a'` goes
+before `'ab'`, whatever `fcmp` is.

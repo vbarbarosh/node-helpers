@@ -133,6 +133,39 @@ const tests = [
         expected: ['betty|bar|32', 'wilma|foo|', 'barney||36', 'fred||48'],
     },
     {
+        description: 'missing: should stay at the bottom in descending order, NaN and invalid dates too',
+        items: [
+            {id: 'none'},
+            {id: 'a', rate: 1, at: new Date(1)},
+            {id: 'nan', rate: NaN, at: new Date(NaN)},
+            {id: 'c', rate: 3, at: new Date(3)},
+            {id: 'null', rate: null, at: null},
+            {id: 'b', rate: 2, at: new Date(2)},
+        ],
+        extract: v => v.id,
+        expressions: [
+            '-rate',
+            '-at',
+            {read: 'rate', desc: true},
+            {read: 'rate', fcmp: (a, b) => b - a},
+        ],
+        expected: ['c', 'b', 'a', 'none', 'nan', 'null'],
+    },
+    {
+        description: 'the item itself: missing values at the bottom',
+        items: [3, null, 1, NaN, 2],
+        extract: v => v,
+        expressions: ['', '.', {}, ['']],
+        expected: [1, 2, 3, null, NaN],
+    },
+    {
+        description: 'spaces around a comma',
+        items: [{id: 'b1', group: 1}, {id: 'c2', group: 2}, {id: 'a1', group: 1}],
+        extract: v => v.id,
+        expressions: ['-group,id', '-group, id', '-group , id'],
+        expected: ['c2', 'a1', 'b1'],
+    },
+    {
         description: 'top: move specified values to the top',
         items: [
             {id: 'task1', priority: 'normal'},

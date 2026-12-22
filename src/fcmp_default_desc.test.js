@@ -34,8 +34,8 @@ describe('fcmp_default_desc', function () {
     it('should sort digit-bearing strings naturally, descending', function () {
         assert.deepStrictEqual(['file1', 'file10', 'file2'].sort(fcmp_default_desc), ['file10', 'file2', 'file1']);
     });
-    it('should return 0 for incomparable values', function () {
-        assert.strictEqual(fcmp_default_desc(NaN, 1), 0);
-        assert.strictEqual(fcmp_default_desc(undefined, 1), 0);
+    it('should put missing values first', function () {
+        assert.deepStrictEqual([1, NaN, 2].sort(fcmp_default_desc), [NaN, 2, 1]);
+        assert.deepStrictEqual([1, null, 2].sort(fcmp_default_desc), [null, 2, 1]);
     });
 });

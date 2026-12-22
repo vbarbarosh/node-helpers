@@ -42,8 +42,22 @@ describe('fcmp_default', function () {
         assert.deepStrictEqual(['readme.md', 'README.md'].sort(fcmp_default), ['README.md', 'readme.md']);
         assert.deepStrictEqual(['a10', 'a2', 'A20', 'A3'].sort(fcmp_default), ['A3', 'A20', 'a2', 'a10']);
     });
-    it('should return 0 for incomparable values', function () {
-        assert.strictEqual(fcmp_default(NaN, 1), 0);
-        assert.strictEqual(fcmp_default(undefined, 1), 0);
+    it('should put a missing value last, wherever it stands', function () {
+        for (const missing of [undefined, null, NaN, new Date(NaN)]) {
+            for (const [a, b] of [[-1, 1], ['a', 'b'], [new Date(1), new Date(2)], [1n, 2n]]) {
+                for (const values of [[a, b, missing], [a, missing, b], [b, a, missing], [b, missing, a], [missing, a, b], [missing, b, a]]) {
+                    // In objects: sort() itself puts a bare undefined last
+                    const actual = values.map(v => ({v})).sort(fcmp_v);
+                    assert.deepStrictEqual(actual, [{v: a}, {v: b}, {v: missing}]);
+                }
+            }
+        }
+        assert.strictEqual(fcmp_default(undefined, null), 0);
+        assert.strictEqual(fcmp_default(NaN, NaN), 0);
     });
 });
+
+function fcmp_v(a, b)
+{
+    return fcmp_default(a.v, b.v);
+}

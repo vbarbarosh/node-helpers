@@ -26,9 +26,9 @@ files.sort(fcmpx([{read: 'type', top: ['dir', 'file']}, 'name']));
 // dirs, then files, then everything else — each group sorted by name
 ```
 
-**Missing values:** `null`/`undefined` (and dead-end paths) are considered
-greater than any defined value, so they always land after all defined values —
-even in descending order.
+**Missing values:** `null`/`undefined` (and dead-end paths), `NaN` and invalid
+dates are considered greater than any defined value, so they always land after
+all defined values — even in descending order.
 
 - YouTube: [Сортировка объектов в JavaScript](https://www.youtube.com/watch?v=rHEH_JfQjL4)
 - https://github.com/vbarbarosh/speaking/tree/master/20250822-js-sort-fcmpx

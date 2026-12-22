@@ -10,10 +10,10 @@ const items = [
     [['a', 1], ['a', 2], -1],
     [['a'], ['b'], -1],
     [[], [], 0],
-    // Only the first Math.min(a.length, b.length) items are compared:
-    // a shorter tuple that is a prefix of a longer one compares as equal
-    [[1], [1, 2], 0],
-    [[], [1, 2], 0],
+    // A shorter tuple goes before a longer one that begins with it
+    [[1], [1, 2], -1],
+    [[1, 2], [1], 1],
+    [[], [1, 2], -1],
 ];
 
 describe('fcmp_tuples', function () {
@@ -26,6 +26,7 @@ describe('fcmp_tuples', function () {
         const input = [[2, 1], [1, 2], [1, 1]];
         const expected = [[1, 1], [1, 2], [2, 1]];
         assert.deepStrictEqual(input.sort(fcmp_tuples), expected);
+        assert.deepStrictEqual([[1, 3], [1], [1, 2]].sort(fcmp_tuples), [[1], [1, 2], [1, 3]]);
     });
     it('should accept a custom fcmp for items', function () {
         const fcmp_desc = (a, b) => b - a;
