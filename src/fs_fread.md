@@ -1,4 +1,4 @@
-Reads up to `size` bytes (default: the buffer length) from a file descriptor into the start of `buffer`.
+Reads up to `size` bytes (default: `buffer.byteLength`) from a file descriptor into the start of `buffer`.
 With `offset = null` (default) it reads from the current file position and advances it;
 an explicit `offset` reads at that position without moving it.
 Resolves with the filled part of the buffer: `buffer` itself when filled exactly,

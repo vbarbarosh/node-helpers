@@ -65,6 +65,20 @@ describe('fs_fread', function () {
             }
         });
     });
+    it('should fill a typed array, and return only the items it has read', async function () {
+        await fs_tempdir(async function (d) {
+            const file = fs_path_resolve(d, 'data.bin');
+            await fs_write(file, Buffer.from(new Float32Array([1, 2, 3]).buffer));
+            const fp = await fs_fopen(file);
+            try {
+                assert.deepStrictEqual(await fs_fread(fp, new Float32Array(3), 0), new Float32Array([1, 2, 3]));
+                assert.deepStrictEqual(await fs_fread(fp, new Float32Array(4), 0), new Float32Array([1, 2, 3]));
+            }
+            finally {
+                await fs_fclose(fp);
+            }
+        });
+    });
     it('should return the whole buffer when it is filled exactly', async function () {
         await fs_tempdir(async function (d) {
             const file = fs_path_resolve(d, 'data.bin');
