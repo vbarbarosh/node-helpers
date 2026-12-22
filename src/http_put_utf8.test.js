@@ -28,6 +28,11 @@ describe('http_put_utf8', function () {
         const res = await http_put_utf8(url, 'привет');
         assert.deepStrictEqual(res, {method: 'PUT', type: 'text/plain; charset=utf-8', body: 'привет'});
     });
+    it('should send only the bytes of a part of a larger array', async function () {
+        const bytes = new Uint8Array(Buffer.from('xxxxa,byyyy'));
+        const res = await http_put_utf8(url, bytes.subarray(4, 7));
+        assert.strictEqual(res.body, 'a,b');
+    });
     it('should send the type given by the caller', async function () {
         const res = await http_put_utf8(url, 'a,b', {headers: {'content-type': 'text/csv'}});
         assert.strictEqual(res.type, 'text/csv');

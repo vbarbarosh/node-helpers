@@ -28,6 +28,11 @@ describe('http_put_buffer', function () {
         const res = await http_put_buffer(url, Buffer.from('привет'));
         assert.deepStrictEqual(res, {method: 'PUT', type: 'application/octet-stream', body: 'привет'});
     });
+    it('should send only the bytes of a part of a larger array', async function () {
+        const bytes = new Uint8Array(Buffer.from('xxxxa,byyyy'));
+        const res = await http_put_buffer(url, bytes.subarray(4, 7));
+        assert.strictEqual(res.body, 'a,b');
+    });
     it('should send the type given by the caller', async function () {
         const res = await http_put_buffer(url, Buffer.from('a,b'), {headers: {'content-type': 'text/csv'}});
         assert.strictEqual(res.type, 'text/csv');

@@ -1,6 +1,7 @@
 const assert = require('assert');
 const http = require('http');
 const http_post_json = require('./http_post_json');
+const stream = require('stream');
 
 describe('http_post_json', function () {
     let server;
@@ -29,6 +30,9 @@ describe('http_post_json', function () {
         {label: 'a string with JSON', body: '{"a":1}', expected: '{"a":1}'},
         {label: 'any other string', body: 'raw string', expected: '"raw string"'},
         {label: 'a buffer with JSON', body: Buffer.from('{"a":1}'), expected: '{"a":1}'},
+        {label: 'a part of an array', body: new Uint8Array(Buffer.from('xxxx{"a":1}yyyy')).subarray(4, 11), expected: '{"a":1}'},
+        {label: 'an ArrayBuffer', body: new Uint8Array(Buffer.from('{"a":1}')).buffer, expected: '{"a":1}'},
+        {label: 'a stream', body: stream.Readable.from(['{"a":1}']), expected: '{"a":1}'},
     ];
     for (const item of items) {
         it(`should send ${item.label} as JSON`, async function () {
