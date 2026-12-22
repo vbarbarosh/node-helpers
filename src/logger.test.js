@@ -1,0 +1,31 @@
+const assert = require('assert');
+const logger = require('./logger');
+
+describe('logger', function () {
+    it('should print one line, with the tags in front', function () {
+        assert.strictEqual(print('hey'), 'hey');
+        assert.strictEqual(print('  [tag][ tag two ]hey\n[not a tag] hey  '), '[tag][ tag two ] hey\\n[not a tag] hey');
+        assert.strictEqual(print({a: 1}), '{"a":1}');
+    });
+    it('should not slow down on a long run of blanks after "["', function () {
+        this.timeout(2000);
+        const message = `[${' '.repeat(100000)}x`;
+        assert.strictEqual(print(message), message);
+    });
+});
+
+function print(message)
+{
+    const {log} = console;
+    let line;
+    console.log = function (v) {
+        line = v;
+    };
+    try {
+        logger()(message);
+    }
+    finally {
+        console.log = log;
+    }
+    return line;
+}

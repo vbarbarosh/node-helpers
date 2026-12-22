@@ -1,7 +1,7 @@
 const NotImplemented = require('./errors/NotImplemented');
 
 // grep_cle1grnu10000tu72diepbfet
-const re = /^((?:\[\s*[^\]]*\])*)\s*(.*)$/m;
+const re = /^((?:\[[^\]]*\])*)\s*(.*)$/m;
 
 /**
  * log = logger();
