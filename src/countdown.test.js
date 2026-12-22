@@ -21,10 +21,57 @@ describe('countdown', function () {
         // Whether a call was late depended on the part of a millisecond it began in
         const calls = [];
         for (let i = 0; i < 50; ++i) {
-            calls.push(assert.rejects(countdown({value: new Promise(() => {}), timeout: 20 + i, tick_ms: 5000}), /^Error: Timeout$/));
+            calls.push(reject_ms({timeout: 20 + i, tick_ms: 1500}));
             await new Promise(v => setImmediate(v));
         }
-        await Promise.all(calls);
+        for (const [i, ms] of (await Promise.all(calls)).entries()) {
+            assert(ms >= 20 + i && ms < 1000, `timeout=${20 + i} ms=${ms}`);
+        }
+    });
+    it('should reject on time when the timers fire early', async function () {
+        const {setTimeout} = globalThis;
+        globalThis.setTimeout = function (fn, ms) {
+            return setTimeout(fn, Math.max(1, ms - 3));
+        };
+        try {
+            const ms = await reject_ms({timeout: 50, tick_ms: 1500});
+            assert(ms >= 50 && ms < 1000, `ms=${ms}`);
+        }
+        finally {
+            globalThis.setTimeout = setTimeout;
+        }
+    });
+    it('should reject on time when the clock is set back meanwhile', async function () {
+        const {now} = Date;
+        const promise = reject_ms({timeout: 50, tick_ms: 1500});
+        Date.now = function () {
+            return now() - 3600000;
+        };
+        try {
+            const ms = await promise;
+            assert(ms >= 50 && ms < 1000, `ms=${ms}`);
+        }
+        finally {
+            Date.now = now;
+        }
+    });
+    it('should take a timeout as long as a timer can be, and longer', async function () {
+        const warnings = [];
+        process.on('warning', listener);
+        try {
+            for (const timeout of [2147483647, 2147483648, Infinity]) {
+                let calls = 0;
+                await countdown({value: Promise.delay(20), timeout, tick_ms: 1500, tick: () => ++calls});
+                assert.strictEqual(calls, 1);
+            }
+        }
+        finally {
+            process.off('warning', listener);
+        }
+        assert.deepStrictEqual(warnings, []);
+        function listener(warning) {
+            warnings.push(warning.message);
+        }
     });
     it('should reject when tick throws and stop the timers', async function () {
         let calls = 0;
@@ -42,3 +89,11 @@ describe('countdown', function () {
         assert.strictEqual(calls, 1);
     });
 });
+
+// After how many milliseconds a countdown for something that never comes rejects
+async function reject_ms(options)
+{
+    const begin = performance.now();
+    await assert.rejects(countdown({value: new Promise(() => {}), ...options}), /^Error: Timeout$/);
+    return performance.now() - begin;
+}
