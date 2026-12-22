@@ -63,6 +63,20 @@ describe('redis_poll_zshift_spawn_rpush', function () {
         assert.strictEqual(redis.pushed.at(-1).type, 'resolve');
         assert.ok(elapsed < 8000, `${elapsed} ms`);
     });
+    it('should keep a last line without \\n when a process is left behind', async function () {
+        this.timeout(10000);
+        const {log, redis} = await run_job([
+            'sleep 3 &',
+            'printf "frame 2 of 200"',
+            'printf "out of memory" >&2',
+            'printf "Rendering..." >&3',
+            'exit 3',
+        ].join('\n'));
+        assert.ok(log.lines.includes('[worker_stdout] frame 2 of 200'), log.lines.join('\n'));
+        assert.ok(log.lines.includes('[worker_stderr] out of memory'), log.lines.join('\n'));
+        assert.deepStrictEqual(redis.pushed.map(v => v.type), ['user_friendly_status', 'user_friendly_status', 'error']);
+        assert.strictEqual(redis.pushed[1].value, 'Rendering...');
+    });
 });
 
 // Runs one job, a shell script, through the poll loop

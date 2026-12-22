@@ -25,6 +25,18 @@ describe('stream_data_ln', function () {
         await stream.promises.finished(s);
         assert.deepStrictEqual(lines, ['héllo', 'wörld']);
     });
+    it('should hand on the last line, once, when stopped before the end', async function () {
+        const lines = [];
+        const s = new stream.PassThrough();
+        const end = stream_data_ln(s, v => lines.push(v));
+        s.write('first\nlast');
+        await new Promise(v => setImmediate(v));
+        end();
+        end();
+        s.end(' of all\n');
+        await stream.promises.finished(s);
+        assert.deepStrictEqual(lines, ['first', 'last']);
+    });
     it('split', async function () {
         let actual = '';
         const s = fs.createReadStream(__filename);

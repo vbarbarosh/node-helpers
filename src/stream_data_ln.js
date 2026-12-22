@@ -15,17 +15,15 @@ function stream_data_ln(stream, fn)
     let utf8 = '';
     stream.on('data', data);
     stream.on('end', end);
-    return off;
+    return end;
 
-    function off() {
+    function end() {
         stream.off('data', data);
         stream.off('end', end);
-    }
-    function end() {
-        off();
-        utf8 += decoder.end();
-        if (utf8) {
-            fn(utf8, true);
+        const line = utf8 + decoder.end();
+        utf8 = '';
+        if (line) {
+            fn(line, true);
         }
     }
     function data(buffer) {
