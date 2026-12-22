@@ -9,8 +9,9 @@ iterations.
 
 - The child gets an extra pipe on fd 3: each line written there is rpushed as
   a `{uid, version, type: 'user_friendly_status', value}` message; a generic
-  `'Started...'` status is always pushed first. stdout/stderr are logged
-  line by line under the `log_worker_stdout`/`log_worker_stderr` tags.
+  `'Started...'` status is always pushed first. A line that cannot be pushed
+  is lost, and the job goes on. stdout/stderr are logged line by line under
+  the `log_worker_stdout`/`log_worker_stderr` tags.
 - Only exit code 0 is a success — a signal-killed child (code `null`) fails.
 - Unparseable messages, valid JSON that is not an object (`null`, numbers,
   strings), and messages without `uid` are skipped; a missing or past

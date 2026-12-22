@@ -3,6 +3,7 @@ const child_process = require('child_process');
 const fs_path_resolve = require('./fs_path_resolve');
 const fs_tempdir = require('./fs_tempdir');
 const fs_write_json = require('./fs_write_json');
+const ignore = require('./ignore');
 const random_int = require('./random_int');
 const redis_rpush = require('./redis_rpush');
 const redis_zshift = require('./redis_zshift');
@@ -149,7 +150,7 @@ async function worker(log, request, options)
                     end_stderr = stream_data_ln(proc.stderr, line => log(`[${log_worker_stderr}] ${line}`));
                     end_user_friendly_status = stream_data_ln(proc.stdio[3], function (line) {
                         log(`[${log_worker_user_friendly_status}] ${line}`);
-                        redis_rpush(redis, redis_output_queue, JSON.stringify({uid, version, type: 'user_friendly_status', value: line}));
+                        redis_rpush(redis, redis_output_queue, JSON.stringify({uid, version, type: 'user_friendly_status', value: line})).catch(ignore);
                     });
                 });
             }

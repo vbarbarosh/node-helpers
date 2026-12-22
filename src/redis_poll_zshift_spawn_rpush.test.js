@@ -1,4 +1,7 @@
 const assert = require('assert');
+const fs = require('fs');
+const fs_path_resolve = require('./fs_path_resolve');
+const fs_tempdir = require('./fs_tempdir');
 const redis_poll_zshift_spawn_rpush = require('./redis_poll_zshift_spawn_rpush');
 
 describe('redis_poll_zshift_spawn_rpush', function () {
@@ -17,6 +20,34 @@ describe('redis_poll_zshift_spawn_rpush', function () {
         assert.strictEqual(log.lines.filter(v => v.startsWith('[waiter_error_parse]')).length, 4);
         assert.deepStrictEqual(redis.pushed.map(v => v.type), ['user_friendly_status', 'resolve']);
         assert.strictEqual(redis.pushed[1].uid, 'u1');
+    });
+    it('should finish the job when one of its status messages is lost', async function () {
+        const valid = {uid: 'u1', expires_at: new Date(Date.now() + 60*1000).toJSON()};
+        const redis = make_fake_redis([JSON.stringify(valid)]);
+        const {rPush} = redis;
+        redis.rPush = async function (queue, value) {
+            if (JSON.parse(value).value === '1 of 2') {
+                throw new Error('Socket closed unexpectedly');
+            }
+            return rPush(queue, value);
+        };
+        // It ends a process, but mocha says nothing about it
+        const unhandled = [];
+        const listener = error => unhandled.push(error);
+        process.on('unhandledRejection', listener);
+        try {
+            await fs_tempdir(async function (d) {
+                const spawn_command = fs_path_resolve(d, 'job');
+                await fs.promises.writeFile(spawn_command, '#!/bin/sh\necho "1 of 2" >&3\necho "2 of 2" >&3\n', {mode: 0o755});
+                await assert.rejects(redis_poll_zshift_spawn_rpush({...make_options(), log: make_log(), redis, spawn_command}), /STOP/);
+            });
+        }
+        finally {
+            process.off('unhandledRejection', listener);
+        }
+        assert.deepStrictEqual(unhandled, []);
+        assert.deepStrictEqual(redis.pushed.map(v => v.value), ['Started...', '2 of 2', null]);
+        assert.strictEqual(redis.pushed[2].type, 'resolve');
     });
 });
 
