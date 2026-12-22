@@ -239,7 +239,9 @@ function mask_text(text)
     if (typeof text !== 'string') {
         return text;
     }
-    return text.replace(/(?:[a-z][a-z0-9+.-]*:)?\/\/[^\s"'<>\\)]+/gi, v => mask_url(v));
+    // A scheme is looked for only where a word begins: tried from each of its
+    // letters, a long word without spaces would take seconds
+    return text.replace(/(?:(?<![a-z0-9+.-])[a-z][a-z0-9+.-]*:)?\/\/[^\s"'<>\\)]+/gi, v => mask_url(v));
 }
 
 function is_sensitive_query_name(name)

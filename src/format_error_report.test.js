@@ -169,6 +169,10 @@ describe('format_error_report', function () {
         assert.ok(!/SECRET/.test(b), b);
         assert.ok(b.includes('at fetch (node:internal/deps/undici/undici:1:1)'), b);
     });
+    it('should not slow down on a long word', function () {
+        const word = 'deadbeef01'.repeat(10000);
+        assert.ok(format_error_report(new Error(word)).includes(word));
+    });
     it('should mask the request of an axios error with a response and keep the bounded body', function () {
         const config = {
             method: 'get',
