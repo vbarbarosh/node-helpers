@@ -23,6 +23,8 @@ class HeartbeatServer extends EventEmitter
     #reject;
     #timer;
     #server;
+    #clients = new Set();
+    #disposed = null;
 
     constructor(interval_ms = 5000) {
         super();
@@ -48,6 +50,8 @@ class HeartbeatServer extends EventEmitter
         this.#promise.catch(ignore);
 
         this.#server = net.createServer(function (client) {
+            _this.#clients.add(client);
+            client.on('close', () => _this.#clients.delete(client));
             let bytes_received = 0;
             let is_ping = false;
             let payload = '';
@@ -109,12 +113,13 @@ class HeartbeatServer extends EventEmitter
         this.#timer = setInterval(() => this.#tick(), this.#interval_ms);
     }
 
-    async #tick() {
+    #tick() {
         if (this.#last_ping + this.#interval_ms < Date.now()) {
             clearInterval(this.#timer);
             this.#timer = null;
             this.#reject(new ExitCodeError(124, `No heartbeat for the last ${this.#interval_ms}ms`));
-            await this.dispose();
+            // A failure here is for the caller of dispose(), which ends the same way
+            this.dispose().catch(ignore);
         }
     }
 
@@ -130,8 +135,15 @@ class HeartbeatServer extends EventEmitter
     // - Closes socket
     // - Removes socket file
     // - Rejects the internal promise with a "Server Closed" error
-    // - Safe to call multiple times (idempotent)
-    async dispose() {
+    // - Safe to call multiple times (idempotent), each call ends with the first
+    dispose() {
+        if (!this.#disposed) {
+            this.#disposed = this.#dispose();
+        }
+        return this.#disposed;
+    }
+
+    async #dispose() {
         if (this.#timer) {
             clearInterval(this.#timer);
             this.#timer = null;
@@ -157,6 +169,11 @@ class HeartbeatServer extends EventEmitter
                     resolve();
                 });
                 _this.#server = null;
+                // close() waits for every connection, and a client may keep
+                // its own for ever
+                for (const client of _this.#clients) {
+                    client.destroy();
+                }
             });
         }
         finally {

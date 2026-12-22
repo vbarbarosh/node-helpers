@@ -25,9 +25,10 @@ Up to v3.79.2 any connection that ended cleanly counted.
 itself, so no `heartbeat` events follow. Rejects with `Server Failed: ...`
 if the socket cannot listen. Never resolves.
 
-**dispose():** stops the timer, closes the server, removes the socket file,
-and rejects the internal promise with a `Server Closed` error. Idempotent —
-safe to call before listening completed, after a failed listen, and twice.
+**dispose():** stops the timer, closes the server and every connection a
+client still holds, removes the socket file, and rejects the internal promise
+with a `Server Closed` error. Idempotent — safe to call before listening
+completed, after a failed listen, and twice: a second call ends with the first.
 
 **Events:** `heartbeat` (a ping was received), `warning` (non-fatal error).
 

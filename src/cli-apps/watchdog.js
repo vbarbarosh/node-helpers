@@ -102,7 +102,8 @@ async function main()
     }
     finally {
         log('[watchdog_dispose] Closing heartbeat server...');
-        await Promise.resolve(heartbeat_server.dispose()).timeout(1000);
+        // Whatever happens here, the result is that of the command
+        await Promise.resolve(heartbeat_server.dispose()).timeout(1000).catch(e => log(`[watchdog_dispose_error] ${e.message}`));
     }
 
     log(`[watchdog_end_ok] ${render_stats()} | ${ARGS.join(' ')}`);

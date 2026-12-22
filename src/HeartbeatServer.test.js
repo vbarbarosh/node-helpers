@@ -1,4 +1,5 @@
 const HeartbeatServer = require('./HeartbeatServer');
+const Promise = require('bluebird');
 const assert = require('assert');
 const fs = require('fs');
 const fs_assert_file_socket = require('./fs_assert_file_socket');
@@ -71,6 +72,52 @@ describe('HeartbeatServer', function () {
         }
         finally {
             await a.dispose();
+        }
+    });
+    it('should dispose at once while clients keep their connections', async function () {
+        const server = new HeartbeatServer(60000);
+        const clients = [];
+        try {
+            const heartbeat = new Promise(v => server.once('heartbeat', v));
+            await fs_assert_file_socket(server.socket_path);
+            // One says nothing, one stops in the middle, one has pinged; none of them ever leaves
+            for (const data of ['', 'PIN', 'PING']) {
+                const client = net.connect({path: server.socket_path, allowHalfOpen: true});
+                clients.push(client);
+                client.write(data);
+            }
+            await heartbeat;
+            await Promise.resolve(server.dispose()).timeout(1000);
+        }
+        finally {
+            for (const client of clients) {
+                client.destroy();
+            }
+            await server.dispose();
+        }
+    });
+    it('should end a second dispose with the first', async function () {
+        const server = new HeartbeatServer();
+        const dir = fs_path_dirname(server.socket_path);
+        await fs_assert_file_socket(server.socket_path);
+        const first = server.dispose();
+        await server.dispose();
+        assert.strictEqual(fs.existsSync(dir), false);
+        await first;
+    });
+    it('should leave a failed dispose to its caller', async function () {
+        const server = new HeartbeatServer(50);
+        const dir = fs_path_dirname(server.socket_path);
+        await fs_assert_file_socket(server.socket_path);
+        fs.chmodSync(dir, 0o500);
+        try {
+            // The server disposes of itself here: nobody could catch a failure of that call
+            await assert.rejects(server.promise(), /No heartbeat/);
+            await assert.rejects(server.dispose(), {code: 'EACCES'});
+        }
+        finally {
+            fs.chmodSync(dir, 0o700);
+            fs.rmSync(dir, {recursive: true});
         }
     });
     it('should count only an exact PING frame as a heartbeat', async function () {

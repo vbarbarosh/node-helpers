@@ -1,4 +1,6 @@
 const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
 const pid_exists = require('../pid_exists');
 const shell = require('../shell');
 const shell_spawn = require('../shell_spawn');
@@ -36,6 +38,21 @@ describe('watchdog', function () {
                 process.kill(proc.pid, 'SIGTERM');
             }
         }
+    });
+    it('should end as the command did when a client stays behind', async function () {
+        const env = {...process.env, WATCHDOG_INTERVAL: 10000, __TESTING__: 1};
+        const stdout = await shell([`${__dirname}/watchdog.js`, `${__dirname}/watchdog.d/quick-exit-client-stays.js`], {env});
+        assert.match(stdout, /\[watchdog_end_ok\] pings=0/);
+        assert.doesNotMatch(stdout, /\[watchdog_dispose_error\]/);
+    });
+    it('should end as the command did when its own socket cannot be removed', async function () {
+        const env = {...process.env, WATCHDOG_INTERVAL: 10000, __TESTING__: 1};
+        const stdout = await shell([`${__dirname}/watchdog.js`, `${__dirname}/watchdog.d/quick-exit-socket-stays.js`], {env});
+        const dir = path.dirname(stdout.match(/\[watchdog_socket_path\] (.+)/)[1]);
+        fs.chmodSync(dir, 0o700);
+        fs.rmSync(dir, {recursive: true});
+        assert.match(stdout, /\[watchdog_dispose_error\] EACCES/);
+        assert.match(stdout, /\[watchdog_end_ok\] pings=0/);
     });
     it('Hang after 1 ping', async function () {
         const env = {...process.env, WATCHDOG_INTERVAL: 2000, __TESTING__: 1};
