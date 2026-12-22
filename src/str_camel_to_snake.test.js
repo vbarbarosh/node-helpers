@@ -14,4 +14,7 @@ describe('str_camel_to_snake', function () {
             assert.deepStrictEqual(str_camel_to_snake(input), expected);
         });
     });
+    it('should not slow down on a long run of capitals', function () {
+        assert.strictEqual(str_camel_to_snake('A'.repeat(100000)), 'a'.repeat(100000));
+    });
 });
