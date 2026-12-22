@@ -83,15 +83,22 @@ class HeartbeatServer extends EventEmitter
                     return;
                 }
                 payload += buf;
-                if (!is_ping && payload.trimEnd() === PING) {
+                if (is_ping) {
+                    return;
+                }
+                if (payload.trimEnd() === PING) {
                     is_ping = true;
                     _this.#last_ping = Date.now();
                     _this.emit('heartbeat');
+                    // Not before the ping has been read: a reply to a client that has
+                    // already left would lose it
+                    client.end('OK');
+                }
+                else if (!PING.startsWith(payload)) {
+                    // Whatever follows, it is no ping any more: closed without an OK
+                    client.end();
                 }
             });
-            // Not before the ping has been read: a reply to a client that has
-            // already left would lose it
-            client.once('data', () => client.end('OK'));
         });
         this.#server.on('error', function (error) {
             _this.#reject(new Error(`Server Failed: ${error.message}`));

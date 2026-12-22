@@ -1,6 +1,7 @@
 const HeartbeatServer = require('./HeartbeatServer');
 const Promise = require('bluebird');
 const assert = require('assert');
+const events = require('events');
 const fs = require('fs');
 const fs_assert_file_socket = require('./fs_assert_file_socket');
 const fs_path_dirname = require('./fs_path_dirname');
@@ -141,6 +142,57 @@ describe('HeartbeatServer', function () {
             await wait_while(() => heartbeats < 2);
             assert.strictEqual(heartbeats, 2);
             assert.strictEqual(warnings.length, 6);
+        }
+        finally {
+            await server.dispose();
+        }
+    });
+    it('should answer OK to a ping only', async function () {
+        const server = new HeartbeatServer();
+        try {
+            await fs_assert_file_socket(server.socket_path);
+            for (const data of ['PING', 'PING\n']) {
+                assert.strictEqual(String(await ping_socket(server.socket_path, data)), 'OK');
+            }
+            for (const data of ['X', 'PI', 'PONG', 'ping', 'PINGX', 'PING PING']) {
+                assert.strictEqual(String(await ping_socket(server.socket_path, data)), '', data);
+            }
+        }
+        finally {
+            await server.dispose();
+        }
+    });
+    it('should answer a ping that comes in pieces once it is whole', async function () {
+        const server = new HeartbeatServer();
+        try {
+            let reply = '';
+            await fs_assert_file_socket(server.socket_path);
+            const client = net.connect(server.socket_path);
+            client.on('data', v => reply += v);
+            client.write('PI');
+            // by its reply the server has read what the other one sent
+            await ping_socket(server.socket_path);
+            assert.strictEqual(reply, '');
+            client.write('NG');
+            await events.once(client, 'end');
+            assert.strictEqual(reply, 'OK');
+        }
+        finally {
+            await server.dispose();
+        }
+    });
+    it('should close at once a connection that can be no ping any more', async function () {
+        this.timeout(5000);
+        const server = new HeartbeatServer(1000);
+        try {
+            await fs_assert_file_socket(server.socket_path);
+            const begin = Date.now();
+            const client = net.connect(server.socket_path);
+            client.write('PONG');
+            client.resume();
+            await events.once(client, 'end');
+            // otherwise only once a whole interval has passed
+            assert.ok(Date.now() - begin < 900, `${Date.now() - begin} ms`);
         }
         finally {
             await server.dispose();
