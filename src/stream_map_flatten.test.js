@@ -44,16 +44,45 @@ describe('stream_map_flatten', function () {
         assert.strictEqual(made, 1000);
         assert.ok(ahead <= rs.readableHighWaterMark, `${ahead} items ahead`);
     });
-    it('should let a waiting generator end when its reader has gone', async function () {
-        let ended = false;
+    it('should stop a waiting generator when its reader has gone', async function () {
+        let made = 0;
+        let stopped = false;
         const rs = stream.Readable.from([1]).pipe(stream_map_flatten(function* () {
-            yield* 'more than the reader has room for';
-            ended = true;
+            try {
+                while (made < 1000) {
+                    yield ++made;
+                }
+            }
+            finally {
+                stopped = true;
+            }
         }));
         await waitcb(v => rs.once('readable', v));
-        assert.strictEqual(ended, false);
+        assert.strictEqual(stopped, false);
         rs.destroy();
-        await wait_while(() => !ended);
+        await wait_while(() => !stopped);
+        assert.ok(made < 1000, `${made} items made`);
+    });
+    it('should stop a generator at work when its reader has gone', async function () {
+        let made = 0;
+        let stopped = false;
+        const rs = stream.Readable.from([1]).pipe(stream_map_flatten(async function* () {
+            try {
+                yield 'an item';
+                while (++made < 1000) {
+                    await new Promise(v => setImmediate(v));
+                    yield null;
+                }
+            }
+            finally {
+                stopped = true;
+            }
+        }));
+        await waitcb(v => rs.once('readable', v));
+        assert.strictEqual(stopped, false);
+        rs.destroy();
+        await wait_while(() => !stopped);
+        assert.ok(made < 1000, `${made} items made`);
     });
     it('should drop null and undefined', async function () {
         const items = await stream.Readable.from([1, 2]).pipe(stream_map_flatten(v => [v, null, undefined, v*10])).toArray();

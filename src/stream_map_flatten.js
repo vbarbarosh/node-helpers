@@ -15,12 +15,14 @@ function stream_map_flatten(fn)
             try {
                 for await (const chunk of fn(item)) {
                     // null is an eof mark, pushing it would end the stream
-                    if (chunk === null || chunk === undefined) {
-                        continue;
-                    }
-                    if (!this.push(chunk) && !this.destroyed) {
+                    const is_item = chunk !== null && chunk !== undefined;
+                    if (is_item && !this.push(chunk) && !this.destroyed) {
                         // Enough for now: go on when the reader asks for more
                         await new Promise(v => wake = v);
+                    }
+                    if (this.destroyed) {
+                        // The reader has gone: leaving the loop ends the generator
+                        break;
                     }
                 }
                 callback();
