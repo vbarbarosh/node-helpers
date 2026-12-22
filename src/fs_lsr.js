@@ -2,6 +2,7 @@ const Promise = require('bluebird');
 const fs_fi = require('./fs_fi');
 const fs_path_join = require('./fs_path_join');
 const fs_readdir = require('./fs_readdir');
+const ignore_enoent = require('./ignore_enoent');
 
 /**
  * @deprecated Deprecated in favor or fs_walk
@@ -13,9 +14,9 @@ async function fs_lsr(pathname = '.')
     if (fi.isDirectory()) {
         fi.content_size = 0;
         const names = await fs_readdir(pathname);
-        const all = await Promise.all(names.map(v => fs_lsr(fs_path_join(pathname, v))));
-        for (let i = 0, end = all.length; i < end; ++i) {
-            const rows = all[i];
+        const all = await Promise.all(names.map(v => fs_lsr(fs_path_join(pathname, v)).catch(ignore_enoent)));
+        // Without the entries that were removed in the meantime
+        for (const rows of all.filter(v => v)) {
             // Not push(...rows): a call takes some 125,000 arguments at most
             for (const row of rows) {
                 ret.push(row);

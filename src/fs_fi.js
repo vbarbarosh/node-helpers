@@ -12,25 +12,25 @@ async function fs_fi(pathname)
     fi.basename = basename;
     flags(fi);
     if (fi.isSymbolicLink()) {
-        const target = await fs_readlink(fi.pathname);
-        const target_pathname = fs_path_resolve(fs_path_dirname(pathname), target);
-        fi.target = target;
+        fi.target = null;
         try {
+            fi.target = await fs_readlink(fi.pathname);
+            const target_pathname = fs_path_resolve(fs_path_dirname(pathname), fi.target);
             fi.target_fi = await fs_lstat(target_pathname);
+            fi.target_fi.pathname = target_pathname;
+            fi.target_fi.basename = fs_path_basename(target_pathname);
+            flags(fi.target_fi);
         }
         catch (error) {
-            if (!['ENOENT', 'ENOTDIR', 'ELOOP'].includes(error.code)) {
+            if (!['ENOENT', 'ENOTDIR', 'ELOOP', 'EACCES', 'EPERM'].includes(error.code)) {
                 throw error;
             }
-            // A broken symlink is a legitimate directory entry: report it
-            // with target_fi = null instead of failing the whole listing
+            // A symlink that is broken, or leads where this process may not
+            // look, is a legitimate directory entry: report it with
+            // target_fi = null instead of failing the whole listing
             // (fs_find, fs_list, fs_ls, fs_lsr, fs_list_deep).
             fi.target_fi = null;
-            return fi;
         }
-        fi.target_fi.pathname = target_pathname;
-        fi.target_fi.basename = fs_path_basename(target_pathname);
-        flags(fi.target_fi);
     }
     return fi;
 }

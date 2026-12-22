@@ -1,0 +1,99 @@
+const assert = require('assert');
+const fs = require('fs');
+const fs_find = require('./fs_find');
+const fs_list = require('./fs_list');
+const fs_list_deep = require('./fs_list_deep');
+const fs_ls = require('./fs_ls');
+const fs_lsr = require('./fs_lsr');
+const fs_path_dirname = require('./fs_path_dirname');
+const fs_path_join = require('./fs_path_join');
+const fs_tempdir = require('./fs_tempdir');
+
+const {lstat, readdir} = fs.promises;
+
+for (const listing of [fs_list, fs_ls, fs_find, fs_list_deep, fs_lsr]) {
+    const is_deep = ![fs_list, fs_ls].includes(listing);
+
+    describe(`${listing.name}: a folder that changes, and what may not be read`, function () {
+        afterEach(function () {
+            Object.assign(fs.promises, {lstat, readdir});
+        });
+
+        it('should leave out a file that is removed before it is examined', async function () {
+            await with_files(['a.txt', 'gone.txt', 'z.txt'], async function (d) {
+                fs.promises.lstat = async function (path, ...args) {
+                    if (path.endsWith('gone.txt')) {
+                        fs.rmSync(path);
+                    }
+                    return lstat(path, ...args);
+                };
+                assert.deepStrictEqual(await basenames(d), ['a.txt', 'z.txt']);
+            });
+        });
+        if (is_deep) {
+            it('should leave out a folder that is removed before it is read', async function () {
+                await with_files(['a.txt', 'gone/b.txt', 'stays/c.txt'], async function (d) {
+                    fs.promises.readdir = async function (path, ...args) {
+                        if (path.endsWith('gone')) {
+                            fs.rmSync(path, {recursive: true});
+                        }
+                        return readdir(path, ...args);
+                    };
+                    assert.deepStrictEqual(await basenames(d), ['a.txt', 'c.txt', 'stays']);
+                });
+            });
+        }
+        it('should list a link whose target may not be examined', async function () {
+            await with_files(['a.txt'], async function (d) {
+                fs.symlinkSync('/closed/file', fs_path_join(d, 'link'));
+                fs.promises.lstat = async function (path, ...args) {
+                    if (path === '/closed/file') {
+                        throw Object.assign(new Error('EACCES: permission denied'), {code: 'EACCES'});
+                    }
+                    return lstat(path, ...args);
+                };
+                assert.deepStrictEqual(await basenames(d), ['a.txt', 'link']);
+                const link = (await listing(d)).find(v => v.basename === 'link');
+                assert.strictEqual(link.target, '/closed/file');
+                assert.strictEqual(link.target_fi, null);
+            });
+        });
+        it('should fail on a name that is not UTF-8 instead of leaving it out', async function () {
+            await with_files(['a.txt'], async function (d) {
+                try {
+                    fs.writeFileSync(Buffer.concat([Buffer.from(`${d}/caf`), Buffer.from([0xe9])]), '');
+                }
+                catch (error) {
+                    // a file system that takes only UTF-8 names
+                    this.skip();
+                }
+                await assert.rejects(listing(d), {code: 'ENOENT'});
+            }.bind(this));
+        });
+        it('should fail when the folder itself is not there', async function () {
+            await with_files([], async function (d) {
+                await assert.rejects(listing(fs_path_join(d, 'none')), {code: 'ENOENT'});
+            });
+        });
+
+        // The names in a listing, without the folder itself
+        async function basenames(dir) {
+            const rows = await listing(dir);
+            return rows.filter(v => v.pathname !== dir).map(v => v.basename).sort();
+        }
+    });
+}
+
+async function with_files(names, fn)
+{
+    await fs_tempdir(async function (d) {
+        const dir = fs_path_join(d, 'w');
+        fs.mkdirSync(dir);
+        for (const name of names) {
+            const file = fs_path_join(dir, name);
+            fs.mkdirSync(fs_path_dirname(file), {recursive: true});
+            fs.writeFileSync(file, name);
+        }
+        await fn(dir);
+    });
+}
