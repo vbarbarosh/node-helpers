@@ -1,5 +1,9 @@
+const assert_positive_integer = require('./assert_positive_integer');
+
 async function redis_lshift(redis, queue, limit = 1)
 {
+    // A limit of 0 would make -1 of `last`, which means the whole list to redis
+    assert_positive_integer(Number(limit), 'limit');
     const last = limit - 1;
     if (redis.lrange) {
         const [items] = await new Promise(function (resolve, reject) {
