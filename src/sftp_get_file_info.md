@@ -1,7 +1,8 @@
 Connects to an sftp server described by a URL
 (`sftp://user:pass@host:port/path`) and returns `{stat, lstat, readdir}` for
-the path. Credentials are percent-decoded from the URL; the port defaults
-to 22. The connection is always closed afterwards, on success and on failure.
+the path. Credentials and path are percent-decoded from the URL, so a name goes
+into it as `encodeURIComponent(name)`; the port defaults to 22. The connection
+is always closed afterwards, on success and on failure.
 
 For a file `readdir` is `null`: there is nothing to list.
 

@@ -6,7 +6,8 @@ const waitcb = require('./waitcb');
 
 async function sftp_get_file_info(url, {user_friendly_status = ignore, fingerprint} = {})
 {
-    const pathname = url_parse(url).pathname;
+    // Decoded: a URL has a blank as %20. A % that encodes nothing stays
+    const pathname = url_parse(url).pathname.replace(/(%[0-9a-f]{2})+/gi, v => decodeURIComponent(v));
 
     user_friendly_status('Establishing connection...');
     const conn = await sftp_connect(url, {fingerprint});

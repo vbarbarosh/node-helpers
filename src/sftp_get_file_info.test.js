@@ -26,6 +26,10 @@ describe('sftp_get_file_info', function () {
         assert.strictEqual(info.lstat.size, 5);
         assert.strictEqual(info.readdir, null);
     });
+    it('should find a file with a blank in its name', async function () {
+        const info = await sftp_get_file_info(server.url('/50%25%20off.bin'));
+        assert.strictEqual(info.stat.size, 5);
+    });
     it('should list a directory whose type the server leaves out', async function () {
         const info = await sftp_get_file_info(server.url('/untyped'));
         assert.strictEqual(info.readdir.length, 1);

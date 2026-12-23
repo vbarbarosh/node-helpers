@@ -3,16 +3,16 @@ const ssh2 = require('ssh2');
 
 const {STATUS_CODE} = ssh2.utils.sftp;
 
-const FILE = '/data.bin';
+const FILES = ['/data.bin', '/50% off.bin'];
 const HOST_KEY = ssh2.utils.generateKeyPairSync('ed25519');
 const HOST_KEYS = [HOST_KEY.private];
 // The fingerprint as `ssh-keygen -l` prints it
 const FINGERPRINT = `SHA256:${crypto.createHash('sha256').update(ssh2.utils.parseKey(HOST_KEY.public).getPublicSSH()).digest('base64').replace(/=+$/, '')}`;
 
 /**
- * In-process sftp server for tests: serves a single virtual file `/data.bin`
- * with the given body; login is user1/pass1. `/untyped` is a directory that
- * comes without its type.
+ * In-process sftp server for tests: serves two virtual files, `/data.bin` and
+ * `/50% off.bin`, with the given body; login is user1/pass1. `/untyped` is a
+ * directory that comes without its type.
  *
  * const server = await sftp_server_listen(body);
  * server.url('/data.bin')           // sftp://user1:pass1@127.0.0.1:PORT/data.bin?fingerprint=SHA256%3A...
@@ -72,7 +72,7 @@ function serve_sftp(sftp, body)
     let next_handle = 0;
 
     sftp.on('OPEN', function (reqid, filename) {
-        if (filename !== FILE) {
+        if (!FILES.includes(filename)) {
             sftp.status(reqid, STATUS_CODE.NO_SUCH_FILE);
             return;
         }
@@ -123,7 +123,8 @@ function serve_sftp(sftp, body)
         case '/untyped':
             sftp.attrs(reqid, {size: 0});
             break;
-        case FILE:
+        case FILES[0]:
+        case FILES[1]:
             sftp.attrs(reqid, file_attrs);
             break;
         default:
