@@ -51,6 +51,11 @@ const cases = [
     {args: [1700000000, 1700000000.3, 0.1], expected: [1700000000,1700000000.1,1700000000.2]},
     {args: [1000000.3, 1000000, -0.1], expected: [1000000.3,1000000.3 - 0.1,1000000.3 - 0.2]},
 
+    // Far from zero there are few numbers, and a step may be as small as the rounding
+    {args: [1E15, 1E15 + 1, 0.25], expected: [1E15,1E15 + 0.25,1E15 + 0.5,1E15 + 0.75]},
+    {args: [3E15 + 2, 3E15, -0.5], expected: [3E15 + 2,3E15 + 1.5,3E15 + 1,3E15 + 0.5]},
+    {args: [1.7E12, 1.7E12 + 0.0025, 0.001], expected: [1.7E12,1.7E12 + 0.001,1.7E12 + 0.002]},
+
     // Whole numbers are exact: the last byte of a file is in a part of its own
     {args: [0, 2E13 + 1, 1E13], expected: [0,1E13,2E13]},
 
@@ -64,6 +69,9 @@ const cases_wrong = [
     {args: ['', 3], message: '[begin] should be a number.'},
     {args: [null, 3], message: '[begin] should be a number.'},
     {args: [undefined], message: '[end] should be a number.'},
+    {args: [], message: '[end] should be a number.'},
+    {args: [0, true], message: '[end] should be a number.'},
+    {args: [new Date(2)], message: '[end] should be a number.'},
     {args: ['x'], message: '[end] should be a number.'},
     {args: [0, null], message: '[end] should be a number.'},
     {args: [0, '5px'], message: '[end] should be a number.'},
@@ -99,6 +107,21 @@ describe('range', function () {
                     const down = range(stop, start, -1/scale);
                     if (up.length !== n || down.length !== n || up.at(-1) >= stop || down.at(-1) <= start) {
                         wrong.push([start, stop, 1/scale]);
+                    }
+                }
+            }
+        }
+        assert.deepStrictEqual(wrong, []);
+    });
+
+    it('should have the last item when the stop is half a step past it', function () {
+        const wrong = [];
+        for (const start of [0, 1000, 1700000000, 1700000000000, 1E14, 1E15]) {
+            for (const step of [0.25, 0.5, 1.5, 2.5]) {
+                for (let n = 1; n <= 200; ++n) {
+                    const stop = start + (n - 0.5)*step;
+                    if ((range(start, stop, step).length !== n) || (range(-start, -stop, -step).length !== n)) {
+                        wrong.push([start, stop, step]);
                     }
                 }
             }

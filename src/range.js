@@ -27,11 +27,12 @@ function range(begin, end = na, step = 1, limit = 1E6)
     let count = Math.ceil((end - begin)/step);
 
     // Whole numbers are exact. Decimals are rounded, the more the further from
-    // zero: a last item no further from the end than that is the end itself
+    // zero: a last item no further from the end than that is the end itself. Nor
+    // is it further than a part of the step, or a real item would go
     if (![begin, end, step].every(Number.isInteger)) {
         const gap = (end - begin) - (count - 1)*step;
         const rounding = 1E-12*Math.abs(end - begin) + Number.EPSILON*(Math.abs(begin) + Math.abs(end));
-        if (Math.abs(gap) <= rounding) {
+        if (Math.abs(gap) <= Math.min(rounding, Math.abs(step)/4)) {
             count -= 1;
         }
     }
