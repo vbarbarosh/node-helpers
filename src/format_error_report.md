@@ -87,6 +87,6 @@ body has, and however deep they lie, no more of them is looked at than the
 report has room for; a single text is masked whole before it is cut.
 
 **Not masked:** a secret carried in the path of a URL (a bot token, a
-webhook address), and a response body that Axios did not parse as JSON, a text
-or a Buffer, which is only truncated to 10240 characters. The request body is
-never included.
+webhook address), or in a URL that is encoded twice inside another one, and a
+response body that Axios did not parse as JSON, a text or a Buffer, which is
+only truncated to 10240 characters. The request body is never included.
