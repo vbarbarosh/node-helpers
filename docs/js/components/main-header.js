@@ -6,7 +6,7 @@ vue_component('main-header', {
                 <img class="dark-only" src="img/cover-dark.webp" alt="@vbarbarosh/node-helpers" style="max-width:100%;" />
             </p>
 
-            <p class="flex-row-center gap10">
+            <p class="flex-row-c gap10">
                 <a href="https://github.com/vbarbarosh/node-helpers/actions"><img src="https://github.com/vbarbarosh/node-helpers/actions/workflows/node.js.yml/badge.svg" alt="@vbarbarosh/node-helpers CI status" /></a>
                 <a href="https://opensource.org/licenses/MIT" rel="nofollow"><img src="https://img.shields.io/github/license/vbarbarosh/node-helpers" alt="License" /></a>
                 <a href="https://www.npmjs.com/package/@vbarbarosh/node-helpers" rel="nofollow"><img src="https://img.shields.io/npm/dw/@vbarbarosh/node-helpers.svg" alt="npm" /></a>

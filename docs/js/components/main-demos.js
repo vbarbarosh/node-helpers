@@ -2,7 +2,7 @@ vue_component('main-demos', {
     props: ['items', 'items_hit'],
     template: `
         <section v-for="demo in demos" v-bind:key="demo.key" v-show="show(demo)">
-            <h2 :id="demo.anchor" class="flex-row-center white sticky-t" style="top:-40px;">
+            <h2 :id="demo.anchor" class="flex-row-c white sticky-t" style="top:-40px;">
                 {{ demo.label }}
                 <span class="ma" />
                 <download-zip :files="demo.files_download" />
