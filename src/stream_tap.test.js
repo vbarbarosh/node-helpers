@@ -5,7 +5,7 @@ const stream_tap = require('./stream_tap');
 describe('stream_tap', function () {
     it('should call fn on each item and pass items down unchanged', async function () {
         const seen = [];
-        const out = await stream.Readable.from([1, 2, 3]).pipe(stream_tap(v => seen.push(v * 10))).toArray();
+        const out = await stream.Readable.from([1, 2, 3]).pipe(stream_tap(v => seen.push(v*10))).toArray();
         assert.deepStrictEqual(out, [1, 2, 3]);
         assert.deepStrictEqual(seen, [10, 20, 30]);
     });

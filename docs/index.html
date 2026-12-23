@@ -88,7 +88,7 @@ vue_component('app', {
             this.items.demos.sort((a,b) => a.file.localeCompare(b.file));
         },
         click_item_search: function (item) {
-           window.location.replace(`#${item.id}`);
+            window.location.replace(`#${item.id}`);
         },
         click_theme: function () {
             this.theme = (this.theme === 'dark') ? 'light' : 'dark';

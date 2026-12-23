@@ -9,7 +9,7 @@ const pid_stat = require('./pid_stat');
 const shell_spawn = require('./shell_spawn');
 const wait_while = require('./wait_while');
 
-describe('pgid_kill_grace', function() {
+describe('pgid_kill_grace', function () {
 
     it('happy path', async function () {
         const proc = await shell_spawn(['sleep', '1m'], {detached: true}).init();

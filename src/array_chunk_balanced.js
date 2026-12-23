@@ -23,8 +23,8 @@ const clamp = require('./clamp');
  */
 function array_chunk_balanced(array = [], max_chunks = 1, min_items_per_chunk = 1)
 {
-    const total_chunks = clamp(1, max_chunks, Math.floor(array.length / min_items_per_chunk));
-    const items_per_chunk = Math.floor(array.length / total_chunks);
+    const total_chunks = clamp(1, max_chunks, Math.floor(array.length/min_items_per_chunk));
+    const items_per_chunk = Math.floor(array.length/total_chunks);
     let extra = array.length % total_chunks;
 
     const out = [];

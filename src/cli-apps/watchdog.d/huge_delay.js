@@ -14,5 +14,5 @@ const socket = net.connect(process.env.WATCHDOG_SOCKET, () => {
     setTimeout(() => {
         console.log('sending late heartbeat');
         socket.end('PING');
-    }, INTERVAL * 10);
+    }, INTERVAL*10);
 });

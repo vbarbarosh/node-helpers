@@ -7,7 +7,7 @@ function object_schema(obj)
     const type = gettype(obj);
     switch (type) {
     case const_type.array:
-        return obj.map(object_schema).map(v => json_stringify_stable(v)).sort().filter((v,i,a) => a[i-1] !== v).map(v => JSON.parse(v));
+        return obj.map(object_schema).map(v => json_stringify_stable(v)).sort().filter((v,i,a) => a[i - 1] !== v).map(v => JSON.parse(v));
     case const_type.object:
         return Object.fromEntries(Object.keys(obj).map(v => [v, object_schema(obj[v])]));
     default:

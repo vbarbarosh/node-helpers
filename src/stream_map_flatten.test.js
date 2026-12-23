@@ -8,14 +8,14 @@ describe('stream_map_flatten', function () {
     it('should pass down each item yielded by a generator', async function () {
         const out = await stream.Readable.from([1, 2]).pipe(stream_map_flatten(function* (v) {
             yield v;
-            yield v * 10;
+            yield v*10;
         })).toArray();
         assert.deepStrictEqual(out, [1, 10, 2, 20]);
     });
     it('should support an async generator', async function () {
         const out = await stream.Readable.from([1, 2]).pipe(stream_map_flatten(async function* (v) {
             yield v;
-            yield v * 10;
+            yield v*10;
         })).toArray();
         assert.deepStrictEqual(out, [1, 10, 2, 20]);
     });

@@ -10,7 +10,7 @@ const stream_each = require('./stream_each');
 const stream_lines = require('./stream_lines');
 const wait_while = require('./wait_while');
 
-describe('pid_kill_grace', function() {
+describe('pid_kill_grace', function () {
 
     it('happy path', async function () {
         const proc = await shell_spawn(['sleep', '1m']).init();

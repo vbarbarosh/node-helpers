@@ -71,9 +71,17 @@ function redis_available()
     return new Promise(function (resolve) {
         const socket = net.connect(REDIS_PORT, REDIS_HOST);
         socket.setTimeout(500);
-        socket.once('connect', function () { socket.destroy(); resolve(true); });
-        socket.once('error', function () { resolve(false); });
-        socket.once('timeout', function () { socket.destroy(); resolve(false); });
+        socket.once('connect', function () {
+            socket.destroy();
+            resolve(true);
+        });
+        socket.once('error', function () {
+            resolve(false);
+        });
+        socket.once('timeout', function () {
+            socket.destroy();
+            resolve(false);
+        });
     });
 }
 

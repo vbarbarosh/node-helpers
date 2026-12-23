@@ -142,8 +142,12 @@ function make_fake_redis(entries)
         pushed,
         multi() {
             return {
-                ZRANGE() { return this; },
-                ZREMRANGEBYRANK() { return this; },
+                ZRANGE() {
+                    return this;
+                },
+                ZREMRANGEBYRANK() {
+                    return this;
+                },
                 async exec() {
                     if (entries.length === 0) {
                         throw new Error('STOP');

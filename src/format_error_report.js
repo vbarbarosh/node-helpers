@@ -177,9 +177,9 @@ ${mask_text(error.message ?? 'n/a')}
 
 --- REQUEST ---
 
-${(config.method||'').toUpperCase()} ${mask_url(config.url)}
+${(config.method || '').toUpperCase()} ${mask_url(config.url)}
 
-${JSON.stringify(mask_headers(config.headers||{}), null, 4).slice(1, -1).replace(/^\s+|,$/mg, '').trim()}
+${JSON.stringify(mask_headers(config.headers || {}), null, 4).slice(1, -1).replace(/^\s+|,$/mg, '').trim()}
 
 --- RESPONSE ---
 
@@ -198,9 +198,9 @@ ${mask_text(error.message ?? 'n/a')}
 
 --- REQUEST ---
 
-${(error.config.method||'').toUpperCase()} ${mask_url(error.config.url)}
+${(error.config.method || '').toUpperCase()} ${mask_url(error.config.url)}
 
-${JSON.stringify(mask_headers(error.config.headers||{}), null, 4).slice(1, -1).replace(/^\s+|,$/mg, '').trim()}
+${JSON.stringify(mask_headers(error.config.headers || {}), null, 4).slice(1, -1).replace(/^\s+|,$/mg, '').trim()}
 
 --- STACK ---
 

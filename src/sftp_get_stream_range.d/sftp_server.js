@@ -26,7 +26,9 @@ async function sftp_server_listen(body)
     let closed = 0;
     let logins = 0;
     const server = new ssh2.Server({hostKeys: HOST_KEYS}, function (client) {
-        client.on('error', function () {/* client gone mid-handshake */});
+        client.on('error', function () {
+            // client gone mid-handshake
+        });
         client.on('close', function () {
             closed++;
         });

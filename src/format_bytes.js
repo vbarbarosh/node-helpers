@@ -13,8 +13,8 @@ function format_bytes(bytes)
     if (bytes < 1024) {
         return '1KB';
     }
-    const i = Math.floor(Math.log(bytes) / Math.log(1024));
-    return `${(bytes / (1024 ** i)).toFixed(bytes > 1024*1024 ? 2 : 0)}${sizes[i]}`.replace(/\.00/, '.0');
+    const i = Math.floor(Math.log(bytes)/Math.log(1024));
+    return `${(bytes/(1024**i)).toFixed(bytes > 1024*1024 ? 2 : 0)}${sizes[i]}`.replace(/\.00/, '.0');
 }
 
 module.exports = format_bytes;

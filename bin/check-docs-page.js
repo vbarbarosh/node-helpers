@@ -35,7 +35,7 @@ async function main()
         const found = await read_page(chrome, profile, `http://127.0.0.1:${server.address().port}/`);
         const others = [...new Set([...found.tags, ...found.requested])].filter(v => v !== expected);
         if (!found.ready) {
-            throw new Error(`docs/index.html did not finish loading in ${TIMEOUT_MS / 1000} seconds; axios.VERSION was ${JSON.stringify(found.version)}`);
+            throw new Error(`docs/index.html did not finish loading in ${TIMEOUT_MS/1000} seconds; axios.VERSION was ${JSON.stringify(found.version)}`);
         }
         if (found.version !== expected) {
             throw new Error(`docs/index.html runs Axios ${JSON.stringify(found.version)}; expected ${expected}`);

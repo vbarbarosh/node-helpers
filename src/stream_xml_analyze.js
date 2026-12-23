@@ -28,8 +28,7 @@ function stream_xml_analyze()
         onclosetag: function (name) {
             path.pop();
         },
-        ontext: function (text) {
-        },
+        ontext: function (text) {},
         onend: function () {
             out.push(analytics);
         },

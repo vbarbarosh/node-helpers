@@ -6,7 +6,9 @@
 const net = require('net');
 
 const SOCKET = process.env.WATCHDOG_SOCKET;
-if (!SOCKET) throw new Error('WATCHDOG_SOCKET missing');
+if (!SOCKET) {
+    throw new Error('WATCHDOG_SOCKET missing');
+}
 
 // Connect → immediately destroy the socket → NO write events
 const socket = net.connect(SOCKET, () => {

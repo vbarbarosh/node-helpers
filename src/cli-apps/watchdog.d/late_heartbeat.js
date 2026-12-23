@@ -5,8 +5,9 @@
 
 const net = require('net');
 
-function randomDelay() {
-    return Math.floor(Math.random() * 5000);
+function randomDelay()
+{
+    return Math.floor(Math.random()*5000);
 }
 
 setTimeout(ping, randomDelay());

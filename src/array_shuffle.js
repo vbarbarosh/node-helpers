@@ -13,7 +13,7 @@
 function array_shuffle(array)
 {
     for (let i = array.length; --i > 0; ) {
-        const j = Math.floor(Math.random() * (i + 1));
+        const j = Math.floor(Math.random()*(i + 1));
         const x = array[i];
         array[i] = array[j];
         array[j] = x;

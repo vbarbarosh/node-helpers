@@ -9,8 +9,7 @@ const Mocha = require('mocha');
  */
 class Reporter extends Mocha.reporters.Spec
 {
-    constructor(runner, options)
-    {
+    constructor(runner, options) {
         super(runner, options);
         if (process.env.GITHUB_ACTIONS !== 'true') {
             return;

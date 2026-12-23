@@ -6,7 +6,9 @@
 const net = require('net');
 
 const SOCKET = process.env.WATCHDOG_SOCKET;
-if (!SOCKET) throw new Error('WATCHDOG_SOCKET missing');
+if (!SOCKET) {
+    throw new Error('WATCHDOG_SOCKET missing');
+}
 
 setInterval(ping, 1000);
 
