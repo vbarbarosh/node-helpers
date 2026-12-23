@@ -16,6 +16,7 @@ describe('http_put_file', function () {
     const urls = [];
     before(async function () {
         server = http.createServer(function (request, response) {
+            const started_at = Date.now();
             urls.push(request.url);
             switch (request.url) {
             case '/refused':
@@ -33,6 +34,26 @@ describe('http_put_file', function () {
                 return;
             case '/reset':
                 request.once('data', () => request.socket.destroy());
+                return;
+            case '/never-reads':
+                return;
+            case '/never-answers':
+                request.resume();
+                return;
+            case '/half-an-answer':
+                request.resume();
+                response.writeHead(200, {'Content-Length': 10});
+                response.write('12345');
+                return;
+            case '/slow':
+                // Reads for 1.5 s, with pauses
+                request.on('data', function () {
+                    if (Date.now() - started_at < 1500) {
+                        request.pause();
+                        setTimeout(() => request.resume(), 100);
+                    }
+                });
+                request.on('end', () => response.end('late'));
                 return;
             }
             const chunks = [];
@@ -253,6 +274,33 @@ describe('http_put_file', function () {
                 await wait_while(() => !rs.destroyed);
             });
         });
+        for (const url of ['/never-reads', '/never-answers', '/half-an-answer']) {
+            it(`should give up when nothing moves for as long as the timeout [${url}]`, async function () {
+                await fs_tempdir(async function (d) {
+                    const file = await big_file(d);
+                    const expected = {code: 'ECONNABORTED', message: 'timeout of 100ms exceeded'};
+                    await assert.rejects(http_put_file(base + url, file, {timeout: 100}), expected);
+                    await wait_while(() => !rs.destroyed);
+                });
+            });
+            it(`should give up when the signal says so [${url}]`, async function () {
+                await fs_tempdir(async function (d) {
+                    const file = await big_file(d);
+                    const signal = AbortSignal.timeout(100);
+                    await assert.rejects(http_put_file(base + url, file, {signal}), {code: 'ABORT_ERR'});
+                    await wait_while(() => !rs.destroyed);
+                });
+            });
+        }
+        it('should go on with an upload that takes longer than the timeout', async function () {
+            this.timeout(20000);
+            await fs_tempdir(async function (d) {
+                const file = await big_file(d);
+                const {data} = await http_put_file(`${base}/slow`, file, {timeout: 1000});
+                assert.strictEqual(data.toString('utf8'), 'late');
+            });
+        });
+
         // More than the buffers of a connection hold
         async function big_file(dir) {
             const out = fs_path_join(dir, 'file.bin');

@@ -17,6 +17,12 @@ and so does what is no regular file: a folder, a pipe, `/dev/null`.
 **Options:**
 - `headers` — extra request headers. `Content-Length` is always the size of the
   file; `Transfer-Encoding` fails the upload before anything is sent.
+- `timeout` — how many milliseconds nothing may move, while connecting, sending
+  or reading the answer, before the upload fails with the code `ECONNABORTED`. A
+  slow upload goes on. None by default: a server that never answers is waited
+  for for ever.
+- `signal` — an `AbortSignal`; when it is aborted, the upload fails with the
+  code `ABORT_ERR`.
 - `progress_upload(delta, ready, total)` — called on socket drain.
 - `progress_download(delta, ready, total)` — called per response chunk;
   `total` is `null` without a response `Content-Length`.

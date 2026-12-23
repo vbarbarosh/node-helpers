@@ -47,7 +47,13 @@ function send(url, file, handle, total, options)
 
     return new Promise(function (resolve, reject) {
         const chunks = [];
-        const request = (url.startsWith('http:') ? http : https).request(url, {method: 'PUT', headers: {...options.headers, 'Content-Length': total}}, function (response) {
+        const request_options = {
+            method: 'PUT',
+            headers: {...options.headers, 'Content-Length': total},
+            timeout: options.timeout,
+            signal: options.signal,
+        };
+        const request = (url.startsWith('http:') ? http : https).request(url, request_options, function (response) {
             response.on('error', reject);
             if (options.progress_download) {
                 const total_download = response.headers['content-length'] ? parseInt(response.headers['content-length']) : null;
@@ -76,6 +82,15 @@ function send(url, file, handle, total, options)
             });
         });
         request.on('error', reject);
+
+        // Node only tells that nothing has moved for so long, and goes on waiting
+        request.on('timeout', function () {
+            const error = new Error(`timeout of ${options.timeout}ms exceeded`);
+            error.code = 'ECONNABORTED'; // as axios has it
+            reject(error);
+            request.destroy();
+        });
+
         // https://stackoverflow.com/a/39492211/1478566
         if (options.progress_upload) {
             let prev = 0;
