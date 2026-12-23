@@ -1,6 +1,9 @@
+const Promise = require('bluebird');
 const assert = require('assert');
+const shell_stdall = require('./shell_stdall');
 const stream = require('stream');
 const stream_progress = require('./stream_progress');
+const wait_while = require('./wait_while');
 
 describe('stream_progress', function () {
     it('should pass bytes through unchanged and report 100% at the end', async function () {
@@ -25,6 +28,62 @@ describe('stream_progress', function () {
         await new Promise(resolve => setTimeout(resolve, 10));
         assert.ok(statuses.length >= 1, 'no early status message');
         progress.destroy();
+    });
+    describe('the messages before the first data', function () {
+        const ways = {
+            'a pipeline': function (input, progress) {
+                return stream.promises.pipeline(input, progress, discard());
+            },
+            'a pipeline that starts with a generator': function (input, progress) {
+                return stream.promises.pipeline(() => input[Symbol.asyncIterator](), progress, discard());
+            },
+            'a part of stream.compose': function (input, progress) {
+                return stream.promises.pipeline(input, stream.compose(progress, new stream.PassThrough()), discard());
+            },
+            'pipe': function (input, progress) {
+                return stream.promises.finished(input.pipe(progress).resume());
+            },
+        };
+        for (const [name, start] of Object.entries(ways)) {
+            it(`should go on while it is awaited [${name}]`, async function () {
+                const statuses = [];
+                const input = new stream.PassThrough();
+                const promise = start(input, stream_progress({interval: 5, user_friendly_status: v => statuses.push(v)}));
+                await wait_while(() => statuses.length < 5);
+                input.end('aaa');
+                await promise;
+                const {length} = statuses;
+                await Promise.delay(50);
+                assert.strictEqual(statuses.length, length);
+            });
+        }
+        it('should end with the first one when nobody uses the stream', async function () {
+            const statuses = [];
+
+            // As when another argument of the same pipeline() throws
+            stream_progress({interval: 5, user_friendly_status: v => statuses.push(v)});
+            await Promise.delay(100);
+            assert.strictEqual(statuses.length, 1);
+        });
+        function discard() {
+            return new stream.PassThrough().resume();
+        }
+    });
+    it('should not keep a program from ending', async function () {
+        this.timeout(20000);
+
+        // `pipe` leaves the stream open when its source fails
+        const code = `
+            const stream = require('stream');
+            const stream_progress = require('./stream_progress');
+
+            const input = new stream.PassThrough();
+            input.on('error', e => console.log(e.message));
+            input.pipe(stream_progress({user_friendly_status: v => v})).resume();
+            setImmediate(() => input.destroy(new Error('Connection lost')));
+        `;
+        const {stdout} = await shell_stdall([process.execPath, '-e', code], {cwd: __dirname, timeout: 10000});
+        assert.strictEqual(stdout, 'Connection lost\n');
     });
     it('should emit an error when destroyed with one', async function () {
         const error = new Error('boom');

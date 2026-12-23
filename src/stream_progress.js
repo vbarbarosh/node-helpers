@@ -15,12 +15,18 @@ const stream = require('stream');
 function stream_progress({objectMode = false, interval = 1000, total, user_friendly_status = s => console.log(s)} = {})
 {
     let done = 0;
-    const timer = setInterval(tick, interval);
+    let timer = null;
+
     const timeout = setTimeout(tick, 0);
     const progress = make_progress(total);
     const format_progress = objectMode ? format_progress_kilo : format_progress_bytes;
     return new stream.Transform({
         objectMode,
+        // Called as soon as somebody wants the data, long before there is any
+        read: function (size) {
+            start();
+            stream.Transform.prototype._read.call(this, size);
+        },
         destroy: function (error, callback) {
             clearInterval(timer);
             clearTimeout(timeout);
@@ -34,6 +40,7 @@ function stream_progress({objectMode = false, interval = 1000, total, user_frien
             callback(error);
         },
         transform: function (buffer, encoding, callback) {
+            start();
             if (objectMode) {
                 done++;
                 this.push(buffer);
@@ -45,6 +52,12 @@ function stream_progress({objectMode = false, interval = 1000, total, user_frien
             callback();
         },
     });
+
+    // Not from the start: a stream that is never used is never destroyed either,
+    // and its lines would go on for ever
+    function start() {
+        timer ??= setInterval(tick, interval).unref();
+    }
     function tick() {
         progress.update(done);
         user_friendly_status(format_progress(progress));
