@@ -45,6 +45,11 @@ describe('http_put_file', function () {
                 response.writeHead(200, {'Content-Length': 10});
                 response.write('12345');
                 return;
+            case '/quiet':
+                // Reads all of it, and nothing moves for a while before the answer
+                request.resume();
+                request.on('end', () => setTimeout(() => response.end('late'), 300));
+                return;
             case '/slow':
                 // Reads for 1.5 s, with pauses
                 request.on('data', function () {
@@ -113,6 +118,23 @@ describe('http_put_file', function () {
             assert.strictEqual(response.statusCode, 204);
             assert.strictEqual(data.length, 0);
         });
+    });
+    it('should wait for the answer without a timeout, whatever the agent has', async function () {
+        const {globalAgent} = http;
+        const {timeout} = globalAgent.options; // 5 seconds in Node
+        globalAgent.destroy(); // a connection kept from before has the old one
+        globalAgent.options.timeout = 100;
+        try {
+            await fs_tempdir(async function (d) {
+                const file = fs_path_join(d, 'file.txt');
+                await fs.promises.writeFile(file, 'hello');
+                const {data} = await http_put_file(`${base}/quiet`, file);
+                assert.strictEqual(data.toString('utf8'), 'late');
+            });
+        }
+        finally {
+            globalAgent.options.timeout = timeout;
+        }
     });
     it('should throw on 404 and include the response body', async function () {
         await fs_tempdir(async function (d) {

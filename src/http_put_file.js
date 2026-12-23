@@ -83,13 +83,16 @@ function send(url, file, handle, total, options)
         });
         request.on('error', reject);
 
-        // Node only tells that nothing has moved for so long, and goes on waiting
-        request.on('timeout', function () {
-            const error = new Error(`timeout of ${options.timeout}ms exceeded`);
-            error.code = 'ECONNABORTED'; // as axios has it
-            reject(error);
-            request.destroy();
-        });
+        // Node only tells that nothing has moved for so long, and goes on waiting.
+        // It tells it without a `timeout` too: its agents have one of 5 seconds
+        if (options.timeout !== undefined) {
+            request.on('timeout', function () {
+                const error = new Error(`timeout of ${options.timeout}ms exceeded`);
+                error.code = 'ECONNABORTED'; // as axios has it
+                reject(error);
+                request.destroy();
+            });
+        }
 
         // https://stackoverflow.com/a/39492211/1478566
         if (options.progress_upload) {
