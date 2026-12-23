@@ -60,6 +60,32 @@ for (const listing of [fs_list, fs_ls, fs_find, fs_list_deep, fs_lsr]) {
                 assert.deepStrictEqual(changed.flags, ['is_file']);
             });
         });
+        it('should list a link with its text when it was something else for a moment', async function () {
+            await with_files(['a.txt'], async function (d) {
+                let count = 0;
+
+                const link = fs_path_join(d, 'changed');
+                fs.symlinkSync('a.txt', link);
+                fs.promises.lstat = async function (path, ...args) {
+                    if (path !== link) {
+                        return lstat(path, ...args);
+                    }
+                    count += 1;
+                    if (count > 1) {
+                        fs.rmSync(link);
+                        fs.symlinkSync('a.txt', link);
+                    }
+                    const fi = await lstat(path, ...args);
+                    if (count === 1) {
+                        fs.rmSync(link);
+                        fs.writeFileSync(link, '');
+                    }
+                    return fi;
+                };
+                const changed = (await listing(d)).find(v => v.basename === 'changed');
+                assert.deepStrictEqual([changed.flags, changed.target], [['is_symbolic_link'], 'a.txt']);
+            });
+        });
         if (is_deep) {
             it('should leave out a folder that is removed before it is read', async function () {
                 await with_files(['a.txt', 'gone/b.txt', 'stays/c.txt'], async function (d) {

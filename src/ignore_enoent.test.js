@@ -19,6 +19,14 @@ describe('ignore_enoent', function () {
         assert.throws(() => ignore_enoent(Object.assign(new Error('no path'), {code: 'EACCES'})), {code: 'EACCES'});
         assert.strictEqual(ignore_enoent(Object.assign(new Error('no path'), {code: 'ENOENT'})), undefined);
     });
+    it('should let an error go on as it is when its path is no text', async function () {
+        for (const path of [['a', 0], Buffer.from('a'), 7, null]) {
+            const error = Object.assign(new Error('boom'), {code: 'EACCES', path});
+            await assert.rejects(Promise.reject(error).catch(ignore_enoent), v => v === error);
+            assert.strictEqual(ignore_enoent(Object.assign(new Error('boom'), {code: 'ENOENT', path})), undefined);
+        }
+        await assert.rejects(Promise.reject(null).catch(ignore_enoent), v => v === null);
+    });
     it('should let a missing file go on when its name is not UTF-8', async function () {
         await fs_tempdir(async function (d) {
             await assert.rejects(fs.promises.lstat(fs_path_join(d, 'caf\uFFFD')).catch(ignore_enoent), {code: 'ENOENT'});

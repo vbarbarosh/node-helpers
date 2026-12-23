@@ -4,7 +4,15 @@ const fs_path_dirname = require('./fs_path_dirname');
 const fs_path_resolve = require('./fs_path_resolve');
 const fs_readlink = require('./fs_readlink');
 
+// How often an entry that changes under one's hands is looked at
+const MAX_LOOKS = 5;
+
 async function fs_fi(pathname)
+{
+    return look(pathname, MAX_LOOKS);
+}
+
+async function look(pathname, looks_left)
 {
     const basename = fs_path_basename(pathname);
     const fi = await fs_lstat(pathname);
@@ -18,15 +26,18 @@ async function fs_fi(pathname)
             fi.target = await fs_readlink(fi.pathname);
         }
         catch (error) {
-            // Something else may have taken the place of the link since lstat
-            if (error.code === 'EINVAL' && !(await fs_lstat(pathname)).isSymbolicLink()) {
-                return fs_fi(pathname);
-            }
-            // A link that cannot be read is an entry all the same. ENOENT goes
-            // on: here it is the link itself that has been removed
-            if (!['EACCES', 'EINVAL', 'EPERM'].includes(error.code)) {
+            if (!['EACCES', 'EINVAL', 'ENOENT', 'EPERM'].includes(error.code)) {
                 throw error;
             }
+
+            // The link may have been removed since lstat, or something else may
+            // have taken its place: what is there now counts
+            if (['EINVAL', 'ENOENT'].includes(error.code) && (looks_left > 1)) {
+                return look(pathname, looks_left - 1);
+            }
+
+            // A link that cannot be read is an entry all the same: one that is
+            // for others, or one of a process that has ended (ENOENT as well)
             return fi;
         }
         try {
