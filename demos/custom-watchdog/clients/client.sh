@@ -19,8 +19,8 @@ trap 'echo -e "$EXIT_MESSAGE"' EXIT
 
 while true; do
     if test -S "$WATCHDOG_SOCKET"; then
-        # Send empty string and read response
-        RESPONSE=$(echo -ne 'ping' | nc -U "$WATCHDOG_SOCKET" 2> /dev/null)
+        # Send a ping and read the reply
+        RESPONSE=$(echo -ne 'PING' | nc -U "$WATCHDOG_SOCKET" 2> /dev/null)
         if [[ "$RESPONSE" == "OK" ]]; then
             echo "[client.sh] $(date '+%F %T') - OK"
         else

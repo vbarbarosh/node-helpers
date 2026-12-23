@@ -16,8 +16,9 @@ that or leave at once. What it sends later on the same connection is not
 looked at, not even another `PING`. An empty connection, a partial frame,
 another word, or `PING` with more bytes in the same piece is not a heartbeat:
 it gets no `OK`, emits a `warning` and does not refresh the deadline. A client
-that sends more than 64 bytes in all is destroyed with a `warning`, and one
-that stays silent for a whole interval is dropped.
+that sends more than 64 bytes in all is destroyed with a `warning`. One that
+stays silent for a whole interval is dropped, and unless it has sent its ping
+the `warning` comes then: a ping in pieces is waited for that long.
 Up to v3.79.2 any connection that ended cleanly counted.
 
 **promise():** rejects with `ExitCodeError` (`exit_code = 124`,

@@ -181,6 +181,43 @@ describe('HeartbeatServer', function () {
             await server.dispose();
         }
     });
+    it('should warn of a client that sends no ping and stays', async function () {
+        this.timeout(5000);
+        const server = new HeartbeatServer(300);
+        const timer = setInterval(() => ping_socket(server.socket_path).catch(ignore), 30);
+        const clients = [];
+        try {
+            const warnings = [];
+            server.promise().catch(ignore);
+            server.on('warning', v => warnings.push(v.message));
+            await fs_assert_file_socket(server.socket_path);
+            for (const [data, expected] of [['', 'received 0 bytes'], ['PI', 'received 2 bytes'], ['PONG', 'received 4 bytes']]) {
+                connect_and_stay(data);
+                const deadline = Date.now() + 1000;
+                await wait_while(() => (warnings.length === 0) && (Date.now() < deadline));
+                assert.deepStrictEqual(warnings.splice(0), [`Not a heartbeat: expected PING, ${expected}`]);
+            }
+
+            // One that has sent its ping is dropped in silence
+            connect_and_stay('PING');
+            await Promise.delay(600);
+            assert.deepStrictEqual(warnings, []);
+        }
+        finally {
+            clearInterval(timer);
+            for (const client of clients) {
+                client.destroy();
+            }
+            await server.dispose();
+        }
+        function connect_and_stay(data) {
+            // It keeps its side open also when the server has closed the other one
+            const client = net.connect({path: server.socket_path, allowHalfOpen: true});
+            client.on('error', ignore);
+            client.write(data);
+            clients.push(client);
+        }
+    });
     it('should close at once a connection that can be no ping any more', async function () {
         this.timeout(5000);
         const server = new HeartbeatServer(1000);

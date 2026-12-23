@@ -56,9 +56,13 @@ class HeartbeatServer extends EventEmitter
             let is_ping = false;
             let payload = '';
             client.setEncoding('utf8');
-            // A client that connects and then says nothing is not a heartbeat
-            // either: it is dropped once a whole interval has passed
-            client.setTimeout(_this.#interval_ms, () => client.destroy());
+
+            // A client that says nothing, or no more than a part of a ping, is
+            // dropped once a whole interval has passed
+            client.setTimeout(_this.#interval_ms, function () {
+                warn_unless_ping();
+                client.destroy();
+            });
             client.on('error', function (error) {
                 // A client may leave without reading the reply to its ping
                 if (!_this.#server || is_ping) {
@@ -66,12 +70,7 @@ class HeartbeatServer extends EventEmitter
                 }
                 _this.emit('warning', error);
             });
-            client.on('end', function () {
-                if (!_this.#server || is_ping) {
-                    return;
-                }
-                _this.emit('warning', new Error(`Not a heartbeat: expected ${PING}, received ${bytes_received} bytes`));
-            });
+            client.on('end', warn_unless_ping);
             client.on('data', function (buf) {
                 if (!_this.#server) {
                     return;
@@ -99,6 +98,12 @@ class HeartbeatServer extends EventEmitter
                     client.end();
                 }
             });
+            function warn_unless_ping() {
+                if (!_this.#server || is_ping) {
+                    return;
+                }
+                _this.emit('warning', new Error(`Not a heartbeat: expected ${PING}, received ${bytes_received} bytes`));
+            }
         });
         this.#server.on('error', function (error) {
             _this.#reject(new Error(`Server Failed: ${error.message}`));
