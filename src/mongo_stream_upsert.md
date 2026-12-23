@@ -10,6 +10,9 @@ a `replaceOne` upsert keyed by its `_id`, and the batch goes to
   finishes. `final` and `destroy` wait for all in-flight batches first, so an
   error from the last batch is never silently dropped.
 - A non-array chunk errors the stream (`An array of objects is expected.`).
+- So does a document without an `_id` (`An _id is expected in each document.`),
+  and nothing of its chunk is written. To insert such documents, give
+  `mongo_stream_write` an `insertOne` for each.
 
 ## Signature
 

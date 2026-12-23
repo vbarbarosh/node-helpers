@@ -31,6 +31,12 @@ function mongo_stream_upsert({collection, concurrency = 1})
                     next(new Error('An array of objects is expected.'));
                     return;
                 }
+
+                // Without an _id the filter finds some other document, and it is replaced
+                if (items.some(v => v._id === undefined)) {
+                    next(new Error('An _id is expected in each document.'));
+                    return;
+                }
                 await wait_while(() => this.running >= concurrency);
                 const operations = items.map(function (item) {
                     return {

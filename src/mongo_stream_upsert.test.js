@@ -42,6 +42,21 @@ describe('mongo_stream_upsert', function () {
             mongo_stream_upsert({collection}),
         ), /An array of objects is expected/);
     });
+    it('should reject a document without an _id, and write nothing of its chunk', async function () {
+        const calls = [];
+        const collection = {bulkWrite: async v => calls.push(v)};
+        await assert.rejects(stream.promises.pipeline(
+            stream.Readable.from([[{_id: null}, {name: 'a'}]]),
+            mongo_stream_upsert({collection}),
+        ), /An _id is expected in each document/);
+        assert.deepStrictEqual(calls, []);
+    });
+    it('should upsert a document whose _id is null', async function () {
+        const calls = [];
+        const collection = {bulkWrite: async v => calls.push(v)};
+        await stream.promises.pipeline(stream.Readable.from([[{_id: null, total: 5}]]), mongo_stream_upsert({collection}));
+        assert.deepStrictEqual(calls, [[{replaceOne: {filter: {_id: null}, replacement: {_id: null, total: 5}, upsert: true}}]]);
+    });
     [0, -1, NaN, Infinity, 1.5].forEach(function (concurrency) {
         it(`should reject invalid concurrency [${concurrency}]`, function () {
             assert.throws(() => mongo_stream_upsert({
