@@ -24,6 +24,25 @@ if test -n "`git status -s`"; then
     exit 1
 fi
 
+# Another branch may have released the next version: look before anything changes
+IFS=. read major minor patch <<< `node -p 'require("./package.json").version'`
+case "$1" in
+major)
+    next=v$((major + 1)).0.0
+    ;;
+minor)
+    next=v$major.$((minor + 1)).0
+    ;;
+patch)
+    next=v$major.$minor.$((patch + 1))
+    ;;
+esac
+found=`git tag -l $next; git ls-remote --tags origin $next`
+if test -n "$found"; then
+    echo error: $next is released already, package.json says $major.$minor.$patch 2>&1
+    exit 1
+fi
+
 bin/test
 
 # Increase a version without committing it and making a tag
