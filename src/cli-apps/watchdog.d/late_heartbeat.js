@@ -15,7 +15,7 @@ setTimeout(ping, randomDelay());
 function ping()
 {
     const socket = net.connect(process.env.WATCHDOG_SOCKET);
-    socket.on('connect', () => {
+    socket.on('connect', function () {
         socket.end('PING');
         setTimeout(ping, randomDelay());
     });

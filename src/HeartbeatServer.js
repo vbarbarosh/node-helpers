@@ -42,8 +42,8 @@ class HeartbeatServer extends EventEmitter
         const dir = fs.mkdtempSync(fs_path_join(fs.existsSync('/dev/shm') ? '/dev/shm' : os.tmpdir(), 'watchdog-'));
         this.#socket_path = fs_path_join(dir, 'heartbeat.sock');
 
-        this.#promise = new Promise((resolve, reject) => {
-            this.#reject = reject;
+        this.#promise = new Promise(function (resolve, reject) {
+            _this.#reject = reject;
         });
         // A clean dispose rejects the internal promise: without a handler of
         // our own that raises an unhandled rejection when nobody awaits promise()

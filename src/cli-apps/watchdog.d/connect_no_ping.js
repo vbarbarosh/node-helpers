@@ -5,7 +5,7 @@
 
 const net = require('net');
 
-net.connect(process.env.WATCHDOG_SOCKET, () => {
+net.connect(process.env.WATCHDOG_SOCKET, function () {
     console.log('connected but no ping');
     // do nothing
 });

@@ -24,6 +24,6 @@ process.on('SIGINT', function () {
 });
 
 // Keep process alive
-setInterval(() => {
+setInterval(function () {
     // simulate work
 }, 1000);

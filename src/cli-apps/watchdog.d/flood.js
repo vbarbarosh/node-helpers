@@ -6,7 +6,7 @@
 const fs = require('fs');
 const net = require('net');
 
-const socket = net.connect(process.env.WATCHDOG_SOCKET, () => {
+const socket = net.connect(process.env.WATCHDOG_SOCKET, function () {
     console.log('connected');
     const stream = fs.createReadStream('/dev/zero');
     stream.pipe(socket);

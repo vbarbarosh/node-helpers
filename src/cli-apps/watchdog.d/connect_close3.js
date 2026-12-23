@@ -15,7 +15,7 @@ setInterval(ping, 1000);
 function ping()
 {
     // Connect → immediately destroy the socket → NO write events
-    const socket = net.connect(SOCKET, () => {
+    const socket = net.connect(SOCKET, function () {
         if (Math.random() > 0.5) {
             socket.end('PING');
         }
