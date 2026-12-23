@@ -210,6 +210,53 @@ describe('format_error_report', function () {
             assert.strictEqual(/size(=|%(25)*3D)2/.test(report), levels <= 3, report);
         }
     });
+    it('should mask each text of JSON in a value, whatever the other texts hold', function () {
+        const deep = `https://a.example/?u=${encodeURIComponent(`https://b.example/?next=${encodeURIComponent('/home?t=10:30')}`)}`;
+        const items = [
+            [{returnTo: '/cb?token=SECRET', origin: deep}, {returnTo: '/cb?token=***', origin: deep}],
+            [{returnTo: '/cb?token=SECRET', password: 'x'}, {returnTo: '/cb?token=***', password: '***'}],
+            [['/cb?token=SECRET', 'https://a.example/?sig=SECRET&w=1'], ['/cb?token=***', 'https://a.example/?sig=***&w=1']],
+            [['https://u:SE CRET@a.example/', 'see /cb?token=SECRET now'], ['https://***@a.example/', 'see /cb?token=*** now']],
+        ];
+        for (const [state, expected] of items) {
+            const link = `https://idp.example/authorize?client_id=app&state=${encodeURIComponent(JSON.stringify(state))}`;
+            const masked = `https://idp.example/authorize?client_id=app&state=${encodeURIComponent(JSON.stringify(expected))}`;
+            const report = format_error_report(new Error(`GET ${link} failed`));
+            assert.strictEqual(JSON.parse(report).message, `GET ${masked} failed`);
+            assert.strictEqual(report_url(link), masked);
+        }
+    });
+    it('should not take links side by side in a value for links inside each other', function () {
+        const links = ['a', 'b', 'c', 'd', 'e', 'f'].map(v => `https://img.example/${v}.png?w=100`);
+        const values = [
+            links.join(','),
+            `${links.join(',')},https://img.example/icons//g@2x.png?at=10:30`,
+            JSON.stringify(links),
+            JSON.stringify({a: links[0], b: links[1], c: links[2], size: 100}),
+            JSON.stringify(['me?fields=id', 'me/friends?limit=5', 'me/photos?limit=5', 'me/likes?limit=5'].map(v => ({method: 'GET', relative_url: v}))),
+        ];
+        for (const value of values) {
+            for (const written of [value, encodeURIComponent(value)]) {
+                const url = `https://api.example/warm?urls=${written}&page=1`;
+                assert.strictEqual(report_url(url), url);
+            }
+        }
+    });
+    it('should mask the secrets of links side by side in a value', function () {
+        const items = [
+            ['https://a.example/?w=1,https://u:SECRET@b.example/?w=2,//u:SECRET@c.example/', 'https://a.example/?w=1,https://***@b.example/?w=2,//***@c.example/'],
+            ['https://a.example/?w=1,https://b.example/?token=SECRET,https://c.example/?w=3', 'https://a.example/?w=1,https://b.example/?token=***'],
+            ['https://a.example/?w=1,https://b.example/?state={"password":"SECRET"}', 'https://a.example/?w=1,https://b.example/?state={"password":"***"}'],
+            ['["https://a.example/?w=1","/b?token=SECRET","https://u:SECRET@c.example/?w=3"]', '["https://a.example/?w=1","/b?token=***","https://***@c.example/?w=3"]'],
+        ];
+        for (const [value, expected] of items) {
+            assert.strictEqual(report_url(`https://api.example/warm?urls=${value}&page=1`), `https://api.example/warm?urls=${expected}&page=1`);
+            assert.strictEqual(
+                report_url(`https://api.example/warm?urls=${encodeURIComponent(value)}&page=1`),
+                `https://api.example/warm?urls=${encodeURIComponent(expected)}&page=1`
+            );
+        }
+    });
     it('should mask the request of an axios error with a response and keep the bounded body', function () {
         const config = {
             method: 'get',
@@ -433,6 +480,12 @@ function report_causes(error)
 function report_answer(response)
 {
     return format_error_report(axios_error(response)).split('--- RESPONSE ---\n\n')[1].split('\n\n--- STACK ---')[0];
+}
+
+// The address of a failed request, as its report has it
+function report_url(url)
+{
+    return format_error_report({message: 'failed', config: {method: 'get', url, headers: {}}}).split('--- REQUEST ---\n\nGET ')[1].split('\n')[0];
 }
 
 // `link` in JSON in a parameter of another link, and that one again

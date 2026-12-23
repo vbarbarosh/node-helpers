@@ -308,17 +308,21 @@ function mask_url(url, depth = 0)
 }
 
 /**
- * A value that is itself a URL, or JSON, may carry a secret of its own. Links
- * and JSON count as one depth: JSON is gone through twice, so each level may
- * double the work. What lies deeper than three levels is masked as a whole.
+ * A value that is itself a URL, or JSON, may carry a secret of its own. What
+ * has to be decoded, or parsed, lies one level deeper: JSON is gone through
+ * twice, so each level may double the work. What lies deeper than three levels
+ * is masked as a whole.
  */
 function mask_value(value, depth)
 {
     if (!/[:=%{[]/.test(value)) {
         return value;
     }
-    if (depth >= 3) {
+    if ((depth >= 3) && /[%{[]/.test(value)) {
         return MASK;
+    }
+    if (!/%|^\s*[{[]/.test(value)) {
+        return mask_links(value, depth);
     }
     let decoded = value;
     try {
@@ -328,6 +332,7 @@ function mask_value(value, depth)
         // keep the raw value
     }
     let masked = decoded;
+    let is_json = false;
     if (/^\s*[{[]/.test(decoded)) {
         try {
             const parsed = JSON.parse(decoded);
@@ -336,18 +341,57 @@ function mask_value(value, depth)
             if (after !== JSON.stringify(parsed)) {
                 masked = after;
             }
+            masked = mask_json_texts(masked, depth + 1);
+            is_json = true;
         }
         catch {
             // not JSON after all
         }
     }
-    if (masked === decoded && /\/\/|=/.test(decoded)) {
+    if (!is_json && /\/\/|=/.test(decoded)) {
         masked = mask_url(decoded, depth + 1);
     }
     if (masked === decoded) {
         return value;
     }
     return decoded === value ? masked : encodeURIComponent(masked);
+}
+
+/**
+ * A value with nothing encoded in it. Links may follow each other in it,
+ * `https://a.com/?w=1,https://b.com/?w=1`: up to the next `&` all of that is the
+ * value of the first `w`, yet no link lies deeper than the one before it.
+ */
+function mask_links(value, depth)
+{
+    // The user and the password of each link, but not what follows a `//` in a path
+    const masked = value.replace(/(?<![\w+./-])\/\/[^/?#]*@/g, `//${MASK}@`);
+
+    for (const match of masked.matchAll(/\?([^=?]*)=/g)) {
+        const end = match.index + match[0].length;
+        if (is_sensitive_query_name(match[1])) {
+            return masked.slice(0, end) + MASK;
+        }
+        if (/^\s*[{[]/.test(masked.slice(end))) {
+            return masked.slice(0, end) + mask_value(masked.slice(end), depth + 1);
+        }
+    }
+    return masked;
+}
+
+/**
+ * Each text of the JSON as an address: `mask_text` finds only links, and a path
+ * with a query, `/cb?token=abc`, is none. A text that begins with one is taken
+ * as a whole; in any other a blank ends it.
+ */
+function mask_json_texts(json, depth)
+{
+    return json.replace(/"[^"\\]*(?:\\.[^"\\]*)*"/g, function (written) {
+        const text = JSON.parse(written);
+        const is_address = /^\S*(?:\/\/|[?#])/.test(text);
+        const masked = is_address ? mask_url(text, depth) : text.replace(/\S+/g, v => mask_url(v, depth));
+        return (masked === text) ? written : JSON.stringify(masked);
+    });
 }
 
 // A masked copy of an answer, of as much of it as the report has room for
