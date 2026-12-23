@@ -29,6 +29,11 @@ describe('cli', function () {
         assert.strictEqual(code, 42);
         assert.match(stdout, /reported/);
     });
+    it('should exit with the code of the failure, and print both errors, when the report throws', async function () {
+        const {code, stderr} = await run(`require(${CLI})(async () => { throw new (require(${EXIT_CODE_ERROR}))(42, 'boom'); }, e => console.log(e.response.data));`);
+        assert.strictEqual(code, 42);
+        assert.match(stderr, /boom[^]*TypeError: Cannot read properties of undefined/);
+    });
     it('should write everything queued for a pipe before it exits', async function () {
         const {code, stdout, stderr} = await run_late_reader(`require(${CLI})(async () => { process.stdout.write('x'.repeat(200000)); process.stderr.write('y'.repeat(200000)); throw new (require(${EXIT_CODE_ERROR}))(3, 'boom'); }, () => console.error('reported'));`);
         assert.strictEqual(code, 3);

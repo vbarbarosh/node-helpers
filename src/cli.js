@@ -18,7 +18,7 @@ function cli(main, report = error => console.error(error))
     }
     function reject(error) {
         clearInterval(timer);
-        report(error);
+        report_safely(error);
         const code = (error instanceof ExitCodeError) ? error.exit_code : 1;
         // process.exit drops what is still queued for a pipe: let stdout,
         // then stderr, write it all first
@@ -27,6 +27,17 @@ function cli(main, report = error => console.error(error))
                 process.exit(code);
             });
         });
+    }
+
+    // A report that throws must not hide the failure, nor its exit code
+    function report_safely(failure) {
+        try {
+            report(failure);
+        }
+        catch (error) {
+            console.error(failure);
+            console.error(error);
+        }
     }
 }
 
