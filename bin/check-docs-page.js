@@ -53,9 +53,12 @@ async function main()
         server.close();
         // Chrome's helper processes may still be writing while they exit:
         // retry, and never let a leftover folder decide the check
-        await fs.promises.rm(profile, {recursive: true, force: true, maxRetries: 20, retryDelay: 250}).catch(function (error) {
+        try {
+            await fs.promises.rm(profile, {recursive: true, force: true, maxRetries: 20, retryDelay: 250});
+        }
+        catch (error) {
             console.warn(`Could not remove ${profile}: ${error.message}`);
-        });
+        }
     }
 }
 
