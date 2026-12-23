@@ -1,6 +1,7 @@
 const assert = require('assert');
 const net = require('net');
 const redis_zshift = require('./redis_zshift');
+const {inspect} = require('util');
 
 const REDIS_HOST = '127.0.0.1';
 const REDIS_PORT = 6379;
@@ -34,9 +35,15 @@ describe('redis_zshift', function () {
 });
 
 describe('redis_zshift, limit', function () {
-    for (const limit of [0, -1, 1.5, '0', '', 'all', null]) {
-        it(`should refuse ${JSON.stringify(limit)}`, async function () {
+    // With no client at all: nothing has been sent
+    for (const limit of [0, -1, 1.5, '0', '', 'all', null, true, [2], new Date(2), 2n, Infinity]) {
+        it(`should refuse ${inspect(limit)}`, async function () {
             await assert.rejects(redis_zshift({}, REDIS_QUEUE, limit), {message: '[limit] should be a positive integer.'});
+        });
+    }
+    for (const limit of [2**53, 1e21, '1e21', Number.MAX_VALUE]) {
+        it(`should refuse ${inspect(limit)}`, async function () {
+            await assert.rejects(redis_zshift({}, REDIS_QUEUE, limit), {message: '[limit] should be at most 9007199254740991.'});
         });
     }
 });
@@ -47,7 +54,7 @@ describe('redis_zshift, refused', function () {
     it('should reject when a client resolves with the error', async function () {
         const refused = new Error('WRONGTYPE Operation against a key');
         const multi = {ZRANGE: () => multi, ZREMRANGEBYRANK: () => multi, exec: async () => [refused, refused]};
-        await assert.rejects(redis_zshift({multi: () => multi}, REDIS_QUEUE), {message: refused.message});
+        await assert.rejects(redis_zshift({multi: () => multi}, REDIS_QUEUE), v => v === refused);
     });
 });
 
