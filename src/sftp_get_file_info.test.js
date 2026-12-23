@@ -20,6 +20,16 @@ describe('sftp_get_file_info', function () {
         assert.strictEqual(info.readdir[0].filename, 'data.bin');
         assert.strictEqual(info.readdir[0].attrs.size, 5);
     });
+    it('should return no list for a file', async function () {
+        const info = await sftp_get_file_info(server.url('/data.bin'));
+        assert.strictEqual(info.stat.size, 5);
+        assert.strictEqual(info.lstat.size, 5);
+        assert.strictEqual(info.readdir, null);
+    });
+    it('should list a directory whose type the server leaves out', async function () {
+        const info = await sftp_get_file_info(server.url('/untyped'));
+        assert.strictEqual(info.readdir.length, 1);
+    });
     it('should close the connection after returning', async function () {
         const before = server.closed();
         await sftp_get_file_info(server.url('/'));

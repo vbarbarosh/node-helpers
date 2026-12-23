@@ -15,11 +15,13 @@ async function sftp_get_file_info(url, {user_friendly_status = ignore, fingerpri
         const sftp = await waitcb(cb => conn.sftp(cb));
 
         user_friendly_status('Requesting file info...');
-        const [stat, lstat, readdir] = await Promise.all([
+        const [stat, lstat] = await Promise.all([
             waitcb(cb => sftp.stat(pathname, cb)),
             waitcb(cb => sftp.lstat(pathname, cb)),
-            waitcb(cb => sftp.readdir(pathname, cb)),
         ]);
+
+        // A server may leave the type out: only what is surely a file has no list
+        const readdir = stat.isFile() ? null : await waitcb(cb => sftp.readdir(pathname, cb));
         return {
             stat,
             lstat,

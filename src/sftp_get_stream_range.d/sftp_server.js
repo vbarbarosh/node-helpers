@@ -11,7 +11,8 @@ const FINGERPRINT = `SHA256:${crypto.createHash('sha256').update(ssh2.utils.pars
 
 /**
  * In-process sftp server for tests: serves a single virtual file `/data.bin`
- * with the given body; login is user1/pass1.
+ * with the given body; login is user1/pass1. `/untyped` is a directory that
+ * comes without its type.
  *
  * const server = await sftp_server_listen(body);
  * server.url('/data.bin')           // sftp://user1:pass1@127.0.0.1:PORT/data.bin?fingerprint=SHA256%3A...
@@ -90,7 +91,7 @@ function serve_sftp(sftp, body)
     sftp.on('STAT', stat);
     sftp.on('LSTAT', stat);
     sftp.on('OPENDIR', function (reqid, pathname) {
-        if (pathname !== '/') {
+        if ((pathname !== '/') && (pathname !== '/untyped')) {
             sftp.status(reqid, STATUS_CODE.NO_SUCH_FILE);
             return;
         }
@@ -118,6 +119,9 @@ function serve_sftp(sftp, body)
         switch (pathname) {
         case '/':
             sftp.attrs(reqid, dir_attrs);
+            break;
+        case '/untyped':
+            sftp.attrs(reqid, {size: 0});
             break;
         case FILE:
             sftp.attrs(reqid, file_attrs);

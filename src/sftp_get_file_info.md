@@ -3,6 +3,8 @@ Connects to an sftp server described by a URL
 the path. Credentials are percent-decoded from the URL; the port defaults
 to 22. The connection is always closed afterwards, on success and on failure.
 
+For a file `readdir` is `null`: there is nothing to list.
+
 To have the server verified, pin its host key: add
 `?fingerprint=SHA256:...` to the URL or pass `{fingerprint}`. A server with
 another key is then refused with the code `ERR_SFTP_HOST_KEY_MISMATCH` before
