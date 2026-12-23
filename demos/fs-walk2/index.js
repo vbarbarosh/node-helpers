@@ -4,9 +4,9 @@ const array_sum = require('@vbarbarosh/node-helpers/src/array_sum');
 const cli = require('@vbarbarosh/node-helpers/src/cli');
 const fcmpx = require('@vbarbarosh/node-helpers/src/fcmpx');
 const format_bytes = require('@vbarbarosh/node-helpers/src/format_bytes');
+const format_seconds = require('../../src/format_seconds');
 const format_thousands = require('@vbarbarosh/node-helpers/src/format_thousands');
 const fs_walk = require('../../src/fs_walk');
-const format_seconds = require('../../src/format_seconds');
 
 cli(main);
 
