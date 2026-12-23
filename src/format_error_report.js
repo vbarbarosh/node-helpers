@@ -304,11 +304,18 @@ function mask_url(url, depth = 0)
         });
 }
 
-// A value that is itself a URL, or JSON, may carry a secret of its own
+/**
+ * A value that is itself a URL, or JSON, may carry a secret of its own. Links
+ * and JSON count as one depth: JSON is gone through twice, so each level may
+ * double the work. What lies deeper than three levels is masked as a whole.
+ */
 function mask_value(value, depth)
 {
-    if (depth >= 3 || !/[:=%{[]/.test(value)) {
+    if (!/[:=%{[]/.test(value)) {
         return value;
+    }
+    if (depth >= 3) {
+        return MASK;
     }
     let decoded = value;
     try {
@@ -321,7 +328,7 @@ function mask_value(value, depth)
     if (/^\s*[{[]/.test(decoded)) {
         try {
             const parsed = JSON.parse(decoded);
-            const after = JSON.stringify(mask_json(parsed));
+            const after = JSON.stringify(mask_json(parsed, depth + 1));
             // JSON with nothing to mask is reported as it was written
             if (after !== JSON.stringify(parsed)) {
                 masked = after;
@@ -405,29 +412,29 @@ function copy_masked(value, parents, budget)
     return Object.fromEntries(entries); // `__proto__` is a name like any other
 }
 
-function mask_json(value)
+function mask_json(value, depth)
 {
     if (Array.isArray(value)) {
-        return value.map(mask_json);
+        return value.map(v => mask_json(v, depth));
     }
     if (value && typeof value === 'object') {
-        return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, is_sensitive_query_name(k) ? MASK : mask_json(v)]));
+        return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, is_sensitive_query_name(k) ? MASK : mask_json(v, depth)]));
     }
-    return typeof value === 'string' ? mask_text(value) : value;
+    return (typeof value === 'string') ? mask_text(value, depth) : value;
 }
 
 /**
  * Masks every URL found in a piece of text: a message, a stack, a header
  * value.
  */
-function mask_text(text)
+function mask_text(text, depth = 0)
 {
     if (typeof text !== 'string') {
         return text;
     }
     // A scheme is looked for only where a word begins: tried from each of its
     // letters, a long word without spaces would take seconds
-    return text.replace(/(?:(?<![a-z0-9+.-])[a-z][a-z0-9+.-]*:)?\/\/[^\s"'<>\\)]+/gi, v => mask_url(v));
+    return text.replace(/(?:(?<![a-z0-9+.-])[a-z][a-z0-9+.-]*:)?\/\/[^\s"'<>\\)]+/gi, v => mask_url(v, depth));
 }
 
 // `code` is a secret in a URL; in an answer it says what went wrong. Some

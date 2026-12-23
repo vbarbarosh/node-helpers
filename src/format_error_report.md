@@ -73,7 +73,8 @@ the error object itself is not modified.
 `//user:pass@host` too), and so is the value of every parameter with a
 secret-looking name, in the query and in the fragment, separated by `&` or
 `;` (`?token=abc&page=2` becomes `?token=***&page=2`). A value that is itself
-a URL or JSON, percent-encoded or not, is masked inside by the same rules.
+a URL or JSON, percent-encoded or not, is masked inside by the same rules,
+three levels deep; what lies deeper is masked as a whole.
 The rest of the URL is reported verbatim.
 
 **Response body:** in a JSON body the value of every secret-looking name is

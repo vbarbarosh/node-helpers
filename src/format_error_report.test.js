@@ -181,6 +181,25 @@ describe('format_error_report', function () {
         const link = `https://example.com/?${'1'.repeat(100000)}a=1`;
         assert.ok(format_error_report({message: `GET ${link} failed`}).includes(link));
     });
+    it('should not slow down on links and JSON nested in each other', function () {
+        this.timeout(2000);
+        const link = nested_link(22, 'https://example.com/?page=1');
+        const errors = [
+            new Error(link),
+            {message: 'failed', config: {method: 'get', url: link, headers: {}}},
+            axios_error({data: {error: link}}),
+        ];
+        for (const error of errors) {
+            assert.match(format_error_report(error), /next%(25)*3D\*\*\*/);
+        }
+    });
+    it('should look three levels deep into a value, and mask what lies deeper as a whole', function () {
+        for (const levels of [0, 1, 2, 3, 4, 10]) {
+            const report = format_error_report(new Error(nested_link(levels, 'https://example.com/?token=SECRET&size=2')));
+            assert.ok(!/SECRET/.test(report), report);
+            assert.strictEqual(/size(=|%(25)*3D)2/.test(report), levels <= 3, report);
+        }
+    });
     it('should mask the request of an axios error with a response and keep the bounded body', function () {
         const config = {
             method: 'get',
@@ -387,6 +406,16 @@ function report_causes(error)
 function report_answer(response)
 {
     return format_error_report(axios_error(response)).split('--- RESPONSE ---\n\n')[1].split('\n\n--- STACK ---')[0];
+}
+
+// `link` in JSON in a parameter of another link, and that one again
+function nested_link(levels, link)
+{
+    let out = link;
+    for (let level = 0; level < levels; ++level) {
+        out = `https://example.com/?next=${encodeURIComponent(JSON.stringify({url: out}))}&page=1`;
+    }
+    return out;
 }
 
 function axios_error(response)
