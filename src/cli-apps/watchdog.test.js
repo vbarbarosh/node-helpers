@@ -54,6 +54,17 @@ describe('watchdog', function () {
         assert.match(stdout, /\[watchdog_dispose_error\] EACCES/);
         assert.match(stdout, /\[watchdog_end_ok\] pings=0/);
     });
+    it('should end as the command did when a zombie stays in its group', async function () {
+        const env = {...process.env, WATCHDOG_INTERVAL: 10000, __TESTING__: 1};
+        const stdout = await shell([`${__dirname}/watchdog.js`, `${__dirname}/watchdog.d/quick-exit-zombie-stays.js`], {env});
+        assert.match(stdout, /\[watchdog_end_ok\] pings=0/);
+        assert.doesNotMatch(stdout, /SIGKILL/);
+    });
+    it('should end as the command did when what it left behind cannot be stopped', async function () {
+        const env = {...process.env, WATCHDOG_INTERVAL: 10000, __TESTING__: 1, NODE_OPTIONS: `--require "${__dirname}/watchdog.d/refuse-sigterm.js"`};
+        const command = 'sleep 1 >/dev/null 2>&1 & exit 7';
+        await assert.rejects(shell([`${__dirname}/watchdog.js`, 'sh', '-c', command], {env}), {code: 7});
+    });
     it('Hang after 1 ping', async function () {
         const env = {...process.env, WATCHDOG_INTERVAL: 2000, __TESTING__: 1};
         const proc = shell_spawn([`${__dirname}/watchdog.js`, `${__dirname}/watchdog.d/quick-hang-after-1-ping.js`], {env});

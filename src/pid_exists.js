@@ -1,3 +1,5 @@
+const pid_stat = require('./pid_stat');
+
 // keep in sync with pgid_exists
 function pid_exists(pid)
 {
@@ -8,11 +10,12 @@ function pid_exists(pid)
     }
     try {
         process.kill(pid, 0);
-        return true;
     }
     catch {
         return false;
     }
+    // A zombie takes signals as well, but it has ended
+    return !pid_stat(pid)?.zombie;
 }
 
 module.exports = pid_exists;

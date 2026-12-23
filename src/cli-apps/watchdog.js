@@ -94,16 +94,27 @@ async function main()
         }
         finally {
             if (pgid_exists(pgid)) {
-                await pgid_kill_grace(pgid, {
-                    log: s => log(`[watchdog_pgid_kill_grace] ${s}`),
-                });
+                // Whatever happens here, the result is that of the command
+                try {
+                    await pgid_kill_grace(pgid, {
+                        log: s => log(`[watchdog_pgid_kill_grace] ${s}`),
+                    });
+                }
+                catch (error) {
+                    log(`[watchdog_pgid_kill_grace_error] ${error.message}`);
+                }
             }
         }
     }
     finally {
         log('[watchdog_dispose] Closing heartbeat server...');
         // Whatever happens here, the result is that of the command
-        await Promise.resolve(heartbeat_server.dispose()).timeout(1000).catch(e => log(`[watchdog_dispose_error] ${e.message}`));
+        try {
+            await Promise.resolve(heartbeat_server.dispose()).timeout(1000);
+        }
+        catch (error) {
+            log(`[watchdog_dispose_error] ${error.message}`);
+        }
     }
 
     log(`[watchdog_end_ok] ${render_stats()} | ${ARGS.join(' ')}`);

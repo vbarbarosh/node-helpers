@@ -1,6 +1,9 @@
 const assert = require('assert');
+const events = require('events');
+const ignore = require('./ignore');
 const pid_exists = require('./pid_exists');
 const pid_kill_grace = require('./pid_kill_grace');
+const pid_stat = require('./pid_stat');
 const shell_spawn = require('./shell_spawn');
 const stream = require('stream');
 const stream_each = require('./stream_each');
@@ -34,8 +37,41 @@ describe('pid_kill_grace', function() {
         });
     });
 
-    it.skip('should throw "Process 123 survived SIGKILL"', async function () {
-        // How to implement this behavior?
+    it('should throw "Process 123 survived SIGKILL"', async function () {
+        const stdout = [];
+        const proc = shell_spawn([`${__dirname}/pid_kill_grace.d/ignore-sigterm.js`]);
+        stream.promises.pipeline(proc.stdout, stream_lines(), stream_each(v => stdout.push(v))).catch(ignore);
+        await wait_while(() => !stdout.length);
+        // Only a process that the kernel holds, at a broken disk, survives it.
+        // Here the signal does not arrive
+        const {kill} = process;
+        process.kill = function (pid, signal) {
+            return signal === 'SIGKILL' || kill.call(process, pid, signal);
+        };
+        try {
+            await assert.rejects(pid_kill_grace(proc.pid, {grace_timeout_ms: 50}), {message: `Process ${proc.pid} survived SIGKILL`});
+        }
+        finally {
+            process.kill = kill;
+            proc.kill('SIGKILL');
+        }
+    });
+
+    it('should not wait for a zombie, which has ended already', async function () {
+        if (!pid_stat(process.pid)) {
+            this.skip(); // a system without /proc
+        }
+        const logs = [];
+        const proc = shell_spawn([`${__dirname}/pid_exists.d/zombie.sh`]);
+        try {
+            const pid = Number(await events.once(proc.stdout, 'data'));
+            await wait_while(() => !pid_stat(pid).zombie);
+            await pid_kill_grace(pid, {log: v => logs.push(v)});
+            assert.deepStrictEqual(logs, [`Terminating process ${pid}: sending SIGTERM`]);
+        }
+        finally {
+            proc.kill();
+        }
     });
 
     it('should KILL process after grace period', async function () {

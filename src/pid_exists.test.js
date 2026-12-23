@@ -1,5 +1,7 @@
 const assert = require('assert');
+const events = require('events');
 const pid_exists = require('./pid_exists');
+const pid_stat = require('./pid_stat');
 const shell_spawn = require('./shell_spawn');
 const wait_while = require('./wait_while');
 
@@ -10,6 +12,21 @@ describe('pid_exists', function () {
         process.kill(proc.pid, 'SIGKILL');
         await wait_while(() => pid_exists(proc.pid));
         assert.strictEqual(pid_exists(proc.pid), false);
+    });
+    it('should return false for a zombie, though it still takes signals', async function () {
+        if (!pid_stat(process.pid)) {
+            this.skip(); // a system without /proc
+        }
+        const proc = shell_spawn([`${__dirname}/pid_exists.d/zombie.sh`]);
+        try {
+            const pid = Number(await events.once(proc.stdout, 'data'));
+            await wait_while(() => !pid_stat(pid).zombie);
+            assert.strictEqual(process.kill(pid, 0), true);
+            assert.strictEqual(pid_exists(pid), false);
+        }
+        finally {
+            proc.kill();
+        }
     });
     it('should return false for a pid which does not exist', function () {
         assert.strictEqual(pid_exists(999999), false); // 🎲 unlikely to exist

@@ -17,10 +17,9 @@ describe('shell_spawn', function () {
     });
     it('🏎️ race condition: proc.promise is called after process was terminated', async function () {
         const proc = shell_spawn(['true']);
-        assert(pid_exists(proc.pid));
         // Poll instead of a fixed delay: on a loaded machine even `true`
         // may need more than a few milliseconds to exit and be reaped.
-        await wait_while(() => pid_exists(proc.pid));
+        await wait_while(() => proc.exitCode === null);
         assert(!pid_exists(proc.pid));
         await proc.promise().timeout(1000);
     });
