@@ -21,8 +21,9 @@ describe('logger', function () {
 
 function print(message)
 {
-    const {log} = console;
     let line;
+
+    const {log} = console;
     console.log = function (v) {
         line = v;
     };

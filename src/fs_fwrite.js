@@ -6,9 +6,11 @@ const waitcb = require('./waitcb');
  */
 async function fs_fwrite(fp, buffer, offset = null)
 {
+    let bytes_written = 0;
+
     // In bytes, not in items (`length`): in a Uint16Array an item is two bytes
     const total = buffer.byteLength;
-    let bytes_written = 0;
+
     // A single write may take only a part, for example on a disk nearly full
     while (true) {
         const n = await waitcb(v => fs.write(fp, buffer, bytes_written, total - bytes_written, offset, v));

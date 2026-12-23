@@ -9,8 +9,9 @@ async function fs_list_deep(path = '.')
     const queue = [path];
     while (queue.length) {
         try {
-            const fi = await fs_fi(queue.pop());
             let names = [];
+
+            const fi = await fs_fi(queue.pop());
             if (fi.isDirectory()) {
                 names = await fs_readdir(fi.pathname);
             }

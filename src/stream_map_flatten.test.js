@@ -31,12 +31,13 @@ describe('stream_map_flatten', function () {
     });
     it('should make no more items than the reader has room for', async function () {
         let made = 0;
+        let ahead = 0;
+
         const rs = stream.Readable.from([1]).pipe(stream_map_flatten(function* () {
             while (made < 1000) {
                 yield ++made;
             }
         }));
-        let ahead = 0;
         for await (const v of rs) {
             ahead = Math.max(ahead, made - v);
             await new Promise(vv => setImmediate(vv));

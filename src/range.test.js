@@ -130,9 +130,10 @@ describe('range', function () {
     });
 
     it('should leave a stop out that was added up', function () {
+        let stop = 0;
+
         const actual = [];
         const expected = [];
-        let stop = 0;
         for (let n = 1; n <= 1000; ++n) {
             stop += 0.1;
             actual.push(range(0, stop, 0.1).length);

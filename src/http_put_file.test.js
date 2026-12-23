@@ -9,10 +9,11 @@ const stream = require('stream');
 const wait_while = require('./wait_while');
 
 describe('http_put_file', function () {
-    const urls = [];
     let server;
     let base;
     let refused;
+
+    const urls = [];
     before(async function () {
         server = http.createServer(function (request, response) {
             urls.push(request.url);
@@ -215,8 +216,9 @@ describe('http_put_file', function () {
         }
     });
     describe('an upload that fails halfway', function () {
-        const {createReadStream} = fs;
         let rs;
+
+        const {createReadStream} = fs;
         beforeEach(function () {
             fs.createReadStream = function (...args) {
                 rs = createReadStream(...args);
