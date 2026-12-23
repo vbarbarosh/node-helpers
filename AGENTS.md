@@ -24,6 +24,11 @@
 - Do not change the form, nor which form a download or a stream shows, unless
   the user asks for it.
 
+## Old Code
+
+- The rulebook below is for new code. Do not rewrite code that works only to
+  follow a rule: its `forEach` stays, while a new loop is a `for...of`.
+
 <!-- rules: begin https://github.com/vbarbarosh/rules fc5901b2bd8e6667fab04a8fa2e3b7fd7bd2ad6b 2026-12-22 -->
 
 ## Rulebook
