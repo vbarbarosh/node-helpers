@@ -115,6 +115,26 @@ describe('watchdog', function () {
             }
         }
     });
+    it('should warn of a connection without a ping before it stops the command', async function () {
+        const env = {...process.env, WATCHDOG_INTERVAL: 2000, __TESTING__: 1};
+        const proc = shell_spawn([`${__dirname}/watchdog.js`, `${__dirname}/watchdog.d/connect_no_ping.js`], {env});
+        const stdout = [];
+        try {
+            await Promise.all([
+                stream.promises.pipeline(proc.stdout, stream_lines(), stream_each(v => stdout.push(v))),
+                assert.rejects(proc.promise(), {message: 'Process terminated with code 124 and signal null'}),
+            ]);
+            const lines = stdout.filter(v => /watchdog_(warn|end_error)/.test(v));
+            assert.strictEqual(lines.length, 2, stdout.join('\n'));
+            assert.match(lines[0], /\[watchdog_warn\].+Not a heartbeat: expected PING, received 0 bytes/);
+            assert.match(lines[1], /\[watchdog_end_error\] pings=0 \| No heartbeat for the last 2000ms/);
+        }
+        finally {
+            if (pid_exists(proc.pid)) {
+                process.kill(proc.pid, 'SIGTERM');
+            }
+        }
+    });
 });
 
 // Runs `sh` under the watchdog: it tells its pid, then sleeps

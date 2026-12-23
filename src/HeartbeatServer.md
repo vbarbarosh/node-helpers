@@ -18,7 +18,8 @@ another word, or `PING` with more bytes in the same piece is not a heartbeat:
 it gets no `OK`, emits a `warning` and does not refresh the deadline. A client
 that sends more than 64 bytes in all is destroyed with a `warning`. One that
 stays silent for a whole interval is dropped, and unless it has sent its ping
-the `warning` comes then: a ping in pieces is waited for that long.
+the `warning` comes then: a ping in pieces is waited for that long. When the
+watchdog fires first, the `warning` comes with it.
 Up to v3.79.2 any connection that ended cleanly counted.
 
 **promise():** rejects with `ExitCodeError` (`exit_code = 124`,

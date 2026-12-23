@@ -218,6 +218,24 @@ describe('HeartbeatServer', function () {
             clients.push(client);
         }
     });
+    it('should warn of a client that sends a part of a ping and is alone', async function () {
+        const server = new HeartbeatServer(500);
+        try {
+            const warnings = [];
+            server.on('warning', v => warnings.push(v.message));
+            await fs_assert_file_socket(server.socket_path);
+            const client = net.connect(server.socket_path);
+            client.on('error', ignore);
+            client.write('PI');
+
+            // Without a ping the server's own time is up first
+            await assert.rejects(server.promise(), /No heartbeat/);
+            assert.deepStrictEqual(warnings, ['Not a heartbeat: expected PING, received 2 bytes']);
+        }
+        finally {
+            await server.dispose();
+        }
+    });
     it('should close at once a connection that can be no ping any more', async function () {
         this.timeout(5000);
         const server = new HeartbeatServer(1000);

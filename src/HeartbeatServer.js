@@ -130,6 +130,15 @@ class HeartbeatServer extends EventEmitter
             clearInterval(this.#timer);
             this.#timer = null;
             this.#reject(new ExitCodeError(124, `No heartbeat for the last ${this.#interval_ms}ms`));
+
+            // When nobody pings, this comes before the time limit of any client:
+            // end each of them now, so that its warning is given
+            for (const client of this.#clients) {
+                if (client.readable) {
+                    client.emit('timeout');
+                }
+            }
+
             // A failure here is for the caller of dispose(), which ends the same way
             this.dispose().catch(ignore);
         }
