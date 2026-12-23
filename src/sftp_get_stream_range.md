@@ -9,8 +9,8 @@ another key is then refused with the code `ERR_SFTP_HOST_KEY_MISMATCH` before
 the password is sent. Without a fingerprint the call connects unverified, as
 up to v3.79.2 (see `sftp_connect`).
 
-Under npm 12 the install script of `ssh2` has to be allowed, or transfers
-are many times slower (see `sftp_connect`).
+Under npm 12 the install script of `ssh2` has to be allowed, and Node 26 needs
+`ssh2` 2, or transfers are many times slower (see `sftp_connect`).
 
 The file is `stat`ed first, and the range is answered as an HTTP server
 answers one. A `last` at or past the end of the file is cut to its last byte,

@@ -42,12 +42,21 @@ v3.80.0 to v3.80.2 refused a URL with no fingerprint
 (`ERR_SFTP_HOST_KEY_NOT_PINNED`), which stopped every call written for an
 earlier 3.x; later versions connect again.
 
-**Under npm 12.** `ssh2` builds its encryption when it is installed, and
-npm 12 blocks an install script the project has not allowed. The install then
-ends with `install scripts blocked`, `ssh2` falls back to JavaScript, and a
-transfer is about fifty times slower (1 MiB in 4.8 s instead of 0.1 s in this
-package's tests). Allow the two scripts in the project that installs this
-package, then install again or rebuild:
+**A slow transfer.** `ssh2` builds its encryption when it is installed. Without
+it `ssh2` falls back to JavaScript, says nothing at run time, and a transfer
+takes about forty times as long (10 MiB in 20 s instead of 0.5 s). `true` here
+means that it is there:
+
+```sh
+node -p "require('ssh2/lib/protocol/crypto').bindingAvailable"
+```
+
+It is missing
+
+- on Node 26 with `ssh2` 1.x, which cannot be built there: `npm install ssh2@2`;
+- under npm 12, which blocks an install script the project has not allowed, and
+  ends with `install scripts blocked`. Allow the two scripts in the project that
+  installs this package, then install again or rebuild:
 
 ```sh
 npm install-scripts approve ssh2 cpu-features
