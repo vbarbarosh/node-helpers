@@ -11,10 +11,12 @@ The file is opened once, and what was opened is sent, whole, also when another
 file takes its place meanwhile. One that grows is sent up to the size it had at
 the start; one that gets shorter fails the upload. A file that is rewritten in
 place is sent as it is read: upload a copy where that can happen. A file with a
-size of 0 that is not empty, as those of `/proc`, fails before anything is sent.
+size of 0 that is not empty, as those of `/proc`, fails before anything is sent,
+and so does what is no regular file: a folder, a pipe, `/dev/null`.
 
 **Options:**
-- `headers` — extra request headers (`Content-Length` is always set).
+- `headers` — extra request headers. `Content-Length` is always the size of the
+  file; `Transfer-Encoding` fails the upload before anything is sent.
 - `progress_upload(delta, ready, total)` — called on socket drain.
 - `progress_download(delta, ready, total)` — called per response chunk;
   `total` is `null` without a response `Content-Length`.

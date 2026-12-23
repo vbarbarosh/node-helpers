@@ -1,9 +1,11 @@
 const assert = require('assert');
+const child_process = require('child_process');
 const fs = require('fs');
 const fs_path_join = require('./fs_path_join');
 const fs_tempdir = require('./fs_tempdir');
 const http = require('http');
 const http_put_file = require('./http_put_file');
+const stream = require('stream');
 const wait_while = require('./wait_while');
 
 describe('http_put_file', function () {
@@ -98,11 +100,56 @@ describe('http_put_file', function () {
         });
     });
     it('should throw when the file cannot be read', async function () {
+        const {createReadStream} = fs;
+
+        // Once the request is already in flight, as with a broken disk
+        fs.createReadStream = function () {
+            return new stream.Readable({
+                read: function () {
+                    this.destroy(new Error('EIO: i/o error, read'));
+                },
+            });
+        };
+        try {
+            await assert.rejects(http_put_file(`${base}/200`, __filename), /EIO/);
+        }
+        finally {
+            fs.createReadStream = createReadStream;
+        }
+    });
+    it('should send nothing with a Transfer-Encoding header', async function () {
+        urls.length = 0;
+        for (const name of ['Transfer-Encoding', 'transfer-encoding', 'TRANSFER-ENCODING']) {
+            await assert.rejects(http_put_file(`${base}/200`, __filename, {headers: {[name]: 'chunked'}}), {
+                message: `The file is sent with its Content-Length, without a ${name} header`,
+            });
+        }
+        assert.deepStrictEqual(urls, []);
+    });
+    it('should send nothing of what is no regular file', async function () {
+        if (process.platform === 'win32') {
+            this.skip();
+        }
+        urls.length = 0;
         await fs_tempdir(async function (d) {
-            // A directory can be opened and has a size, but reading it fails
-            // with EISDIR once the request is already in flight
-            await assert.rejects(http_put_file(`${base}/200`, d), /EISDIR/);
+            const fifo = fs_path_join(d, 'fifo');
+            child_process.execFileSync('mkfifo', [fifo]);
+            const timer = setTimeout(open_fifo, 1000);
+            try {
+                for (const file of [d, '/dev/null', fifo]) {
+                    await assert.rejects(http_put_file(`${base}/200`, file), {message: `Not a regular file: ${file}`});
+                }
+            }
+            finally {
+                clearTimeout(timer);
+            }
+
+            // Whoever waits for somebody to write to it would wait for ever
+            function open_fifo() {
+                fs.closeSync(fs.openSync(fifo, 'r+'));
+            }
         });
+        assert.deepStrictEqual(urls, []);
     });
     it('should upload an empty file', async function () {
         await fs_tempdir(async function (d) {

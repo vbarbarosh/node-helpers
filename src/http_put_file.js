@@ -4,10 +4,22 @@ const https = require('https');
 
 async function http_put_file(url, file, options = {})
 {
-    // Opened once: a moment later there may be another file at this path
-    const handle = await fs.promises.open(file);
+    // With both, a server that goes by the length takes a part of the file for
+    // another request
+    const header = Object.keys(options.headers ?? {}).find(v => v.toLowerCase() === 'transfer-encoding');
+    if (header) {
+        throw new Error(`The file is sent with its Content-Length, without a ${header} header`);
+    }
+
+    // Opened once: a moment later there may be another file at this path.
+    // O_NONBLOCK is for a FIFO: it would not open until somebody writes to it
+    const handle = await fs.promises.open(file, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
     try {
-        const {size} = await handle.stat();
+        const stat = await handle.stat();
+        if (!stat.isFile()) {
+            throw new Error(`Not a regular file: ${file}`);
+        }
+        const size = stat.size;
         if (size === 0) {
             // The files of /proc say 0 as well, and would be uploaded empty
             const {bytesRead} = await handle.read(Buffer.alloc(1));
