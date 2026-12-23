@@ -49,6 +49,11 @@ describe('redis_poll_zshift_spawn_rpush', function () {
         assert.deepStrictEqual(redis.pushed.map(v => v.value), ['Started...', '2 of 2', null]);
         assert.strictEqual(redis.pushed[2].type, 'resolve');
     });
+    it('should not keep a job waiting for its input', async function () {
+        this.timeout(10000);
+        const {redis} = await run_job('timeout 3 cat >/dev/null\n');
+        assert.strictEqual(redis.pushed.at(-1).type, 'resolve');
+    });
     it('should keep the lines that come after the job has exited', async function () {
         const {log, redis} = await run_job(`(sleep 0.1; echo 'out of memory' >&2) &\nexit 3\n`);
         assert.ok(log.lines.includes('[worker_stderr] out of memory'), log.lines.join('\n'));

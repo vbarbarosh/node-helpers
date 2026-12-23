@@ -136,11 +136,14 @@ async function worker(log, request, options)
         // will tell the promise to refresh its status.
         await redis_rpush(redis, redis_output_queue, JSON.stringify({uid, version, type: 'user_friendly_status', value: 'Started...'}));
         await fs_tempdir(async function (d) {
-            await fs_write_json(fs_path_resolve(d, 'request.json'), request);
-            const proc = child_process.spawn(spawn_command, [], {cwd: d, stdio: ['pipe', 'pipe', 'pipe', 'pipe']});
             let end_stdout = function () {};
             let end_stderr = function () {};
             let end_user_friendly_status = function () {};
+
+            await fs_write_json(fs_path_resolve(d, 'request.json'), request);
+
+            // No input: a job that reads it to the end would wait for ever
+            const proc = child_process.spawn(spawn_command, [], {cwd: d, stdio: ['ignore', 'pipe', 'pipe', 'pipe']});
             try {
                 await new Promise(function (resolve, reject) {
                     proc.once('error', reject);
