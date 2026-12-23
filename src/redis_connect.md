@@ -8,6 +8,9 @@ failing that, from a `?password=` query parameter.
 `options` are passed to `redis.createClient`; `options.socket` goes to
 `tls.connect` for a `tls://` URL.
 
+An invalid URL rejects with `ERR_INVALID_URL`, and the error does not show it,
+since there may be a password in it (see `url_parse`).
+
 Rejects when the server cannot be reached. A connection that drops later is
 made again by the client itself, and the commands given meanwhile wait for it;
 only one that was waiting for its reply rejects. Each failure on the way is a

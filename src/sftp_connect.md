@@ -16,6 +16,9 @@ const conn = await sftp_connect('sftp://user:pass@example.com/upload?fingerprint
 conn.end();
 ```
 
+An invalid URL rejects with `ERR_INVALID_URL`, and the error does not show it,
+since there is a password in it (see `url_parse`).
+
 The host key is looked at before any credentials are sent:
 
 - the fingerprint given: connects;

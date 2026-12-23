@@ -1,11 +1,12 @@
 const ignore = require('./ignore');
 const sftp_connect = require('./sftp_connect');
 const stream = require('stream');
+const url_parse = require('./url_parse');
 const waitcb = require('./waitcb');
 
 async function sftp_get_stream_range(url, first, last, {user_friendly_status = ignore, fingerprint} = {})
 {
-    const pathname = new URL(url).pathname;
+    const pathname = url_parse(url).pathname;
 
     user_friendly_status('Establishing connection...');
     const conn = await sftp_connect(url, {fingerprint});

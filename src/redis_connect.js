@@ -1,11 +1,12 @@
 const redis = require('redis');
+const url_parse = require('./url_parse');
 
 // tcp://127.0.0.1:6379
 // tls://redis.example.com:6378?password=xxx
 // tls://11.11.11.11:6378?password=xx-xx-xx&ssl[verify_peer]=0&ssl[verify_peer_name]=0
 async function redis_connect(url, options = {})
 {
-    const tmp = new URL(url);
+    const tmp = url_parse(url);
     const password = (tmp.password ? decodeURIComponent(tmp.password) : tmp.searchParams.get('password')) ?? options.password;
 
     if (url.match(/^tls:/)) {

@@ -1,12 +1,13 @@
 const crypto = require('crypto');
 const ssh2 = require('ssh2');
+const url_parse = require('./url_parse');
 
 // sftp://user:pass@example.com:22/path?fingerprint=SHA256:mEy/QR7so0+QUZXGSoxOzuLJ5MCzRPdxrxoOivArdH4
 // sftp://user:pass@example.com:22/path?fingerprint=any
 // sftp://user:pass@example.com:22/path  (the host key is not verified)
 async function sftp_connect(url, {fingerprint} = {})
 {
-    const u = new URL(url);
+    const u = url_parse(url);
     const host = u.hostname; // u.host would include the :port, breaking dns lookup
     const port = +u.port || 22;
     const username = decodeURIComponent(u.username);
