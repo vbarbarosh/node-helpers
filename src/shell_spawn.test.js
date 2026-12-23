@@ -68,6 +68,21 @@ describe('shell_spawn', function () {
             await shell_spawn(args, {stdio: 'ignore'}).promise().timeout(1000);
         });
     });
+    describe('a program that prints less than a pipe holds', function () {
+        const args = ['sh', '-c', 'echo hello; echo oops >&2'];
+        it('should give its output to who reads from the start', async function () {
+            const proc = shell_spawn(args);
+            const [stdout, stderr] = await Promise.all([stream.text(proc.stdout), stream.text(proc.stderr), proc.promise().timeout(1000)]);
+            assert.deepStrictEqual([stdout, stderr], ['hello\n', 'oops\n']);
+        });
+
+        // What Node does, and shell_spawn.md warns of
+        it('should have nothing left for who comes after its end', async function () {
+            const proc = shell_spawn(args);
+            await proc.promise().timeout(1000);
+            assert.deepStrictEqual([await stream.text(proc.stdout), await stream.text(proc.stderr)], ['', '']);
+        });
+    });
     it('should end a program that reads its input when the input ends', async function () {
         const proc = shell_spawn(['cat']);
         await assert.rejects(proc.promise().timeout(200), Promise.TimeoutError);

@@ -23,10 +23,20 @@ proc.promise() → Promise<void>
 
 - Output is streamed (not buffered), and with the default pipes somebody has
   to read it. A child whose output nobody takes stands still once the pipe is
-  full, after 30 to 250 KB: it never exits, and `promise()` never settles.
+  full, after 64 KB or more: it never exits, and `promise()` never settles.
   Read both `proc.stdout` and `proc.stderr` to the end, or pass `stdio`:
   `'ignore'` throws the output away, `'inherit'` shows it, as `shell_thru`
   does.
+- Begin to read at once, both streams at the same time, before anything is
+  awaited. When the child ends, Node throws away what nobody has begun to
+  read, without an error: after `await proc.promise()` it is too late.
 - A child that reads its input waits in the same way, until
   `proc.stdin.end()`.
 - Use when you need live stdout/stderr or long-running jobs.
+
+```js
+const {text} = require('stream/consumers');
+
+const proc = shell_spawn(['echo', 'hello']);
+const [stdout, stderr] = await Promise.all([text(proc.stdout), text(proc.stderr), proc.promise()]);
+```
