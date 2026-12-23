@@ -9,14 +9,8 @@ function fcmp_default(a, b)
     }
     // A missing value goes last. It is neither less nor greater than anything,
     // and calling it equal to everything leaves the others out of order
-    if (is_missing(a)) {
-        if (is_missing(b)) {
-            return 0;
-        }
-        return 1;
-    }
-    if (is_missing(b)) {
-        return -1;
+    if (is_missing(a) || is_missing(b)) {
+        return is_missing(a) - is_missing(b);
     }
     if (a < b) {
         return -1;
@@ -24,46 +18,15 @@ function fcmp_default(a, b)
     if (a > b) {
         return 1;
     }
-    if (a <= b) {
-        return 0;
-    }
-    // 3 and 'n/a' are not even equal, and calling them so does the same harm:
-    // what is no number goes after the numbers
-    if (Number.isNaN(Number(a))) {
-        return 1;
-    }
-    if (Number.isNaN(Number(b))) {
-        return -1;
-    }
 
-    // Nor are 2n and '1.5': there is no BigInt for such a text
-    if (typeof a === 'bigint') {
-        return fcmp_default(a, Number(b));
-    }
-    return fcmp_default(Number(a), b);
+    // Equal, or a text beside a number: it goes last for the same reason
+    return Number.isNaN(Number(a)) - Number.isNaN(Number(b));
 }
 
-// undefined, null, NaN, and an invalid date, be it a Date or one of a date library
+// undefined, null, NaN, an invalid date
 function is_missing(value)
 {
-    if (value === undefined || value === null) {
-        return true;
-    }
-    if (value instanceof Date) {
-        return Number.isNaN(value.getTime());
-    }
-    if (typeof value !== 'object') {
-        return Number.isNaN(value);
-    }
-    try {
-        // Asked for its number once: `value <= value` would turn an array or a
-        // Buffer into text, twice, in every comparison of a sort
-        const number = value[Symbol.toPrimitive] ? value[Symbol.toPrimitive]('number') : value.valueOf();
-        return (number === undefined) || Number.isNaN(number);
-    }
-    catch {
-        return false; // it has a value, and refuses to be compared by it
-    }
+    return (value === undefined) || (value === null) || Number.isNaN((value instanceof Date) ? value.getTime() : value);
 }
 
 module.exports = fcmp_default;

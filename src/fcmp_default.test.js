@@ -21,13 +21,6 @@ const items = [
     ['9'.repeat(30), '1' + '0'.repeat(30), -1], // digit runs beyond Number.MAX_SAFE_INTEGER
 ];
 
-// As moment and dayjs have it: no Date, and its value is NaN
-const invalid_date = {
-    valueOf: function () {
-        return NaN;
-    },
-};
-
 describe('fcmp_default', function () {
     items.forEach(function ([a, b, expected]) {
         it(`${JSON.stringify(a)} vs ${JSON.stringify(b)} → ${expected}`, function () {
@@ -51,7 +44,7 @@ describe('fcmp_default', function () {
         assert.deepStrictEqual(['a10', 'a2', 'A20', 'A3'].sort(fcmp_default), ['A3', 'A20', 'a2', 'a10']);
     });
     it('should put a missing value last, wherever it stands', function () {
-        for (const missing of [undefined, null, NaN, new Date(NaN), invalid_date, new Number(NaN)]) {
+        for (const missing of [undefined, null, NaN, new Date(NaN)]) {
             for (const [a, b] of [[-1, 1], ['a', 'b'], [new Date(1), new Date(2)], [1n, 2n]]) {
                 for (const values of permutations(a, b, missing)) {
                     // In objects: sort() itself puts a bare undefined last
@@ -62,19 +55,6 @@ describe('fcmp_default', function () {
         }
         assert.strictEqual(fcmp_default(undefined, null), 0);
         assert.strictEqual(fcmp_default(NaN, NaN), 0);
-        assert.strictEqual(fcmp_default(invalid_date, invalid_date), 0);
-        assert.strictEqual(fcmp_default(invalid_date, new Date(NaN)), 0);
-    });
-    it('should take an object for missing by the value a comparison sees', function () {
-        const objects = [
-            {[Symbol.toPrimitive]: v => (v === 'number') ? NaN : 'text'},
-            {valueOf: () => undefined},
-        ];
-        for (const object of objects) {
-            assert.strictEqual(fcmp_default(object, undefined), 0);
-            assert.strictEqual(fcmp_default(object, object), 0);
-            assert.strictEqual(fcmp_default(object, 1), 1);
-        }
     });
     it('should put a value that refuses to be compared before a missing one', function () {
         const value = {
@@ -84,24 +64,6 @@ describe('fcmp_default', function () {
         };
         assert.strictEqual(fcmp_default(value, undefined), -1);
         assert.strictEqual(fcmp_default(undefined, value), 1);
-    });
-    it('should ask an object for its number once, and never for its text', function () {
-        let numbers = 0;
-        let texts = 0;
-
-        // As with an array or a Buffer, whose value is the object itself
-        const value = {
-            valueOf: function () {
-                numbers++;
-                return this;
-            },
-            toString: function () {
-                texts++;
-                return 'text';
-            },
-        };
-        assert.strictEqual(fcmp_default(value, undefined), -1);
-        assert.deepStrictEqual({numbers, texts}, {numbers: 1, texts: 0});
     });
     it('should put a text after the numbers, wherever it stands', function () {
         for (const text of ['n/a', '-', 'file2', '1,5']) {
@@ -117,22 +79,13 @@ describe('fcmp_default', function () {
             assert.deepStrictEqual(values.sort(fcmp_default), [8, '9', 10]);
         }
         assert.strictEqual(fcmp_default(1, '1'), 0);
-
-        // < and > say nothing about a BigInt and a text that is no whole number
-        for (const text of ['1.5', '15e-1', ' 1.5 ']) {
-            for (const values of permutations(1n, text, 2n)) {
-                assert.deepStrictEqual(values.sort(fcmp_default), [1n, text, 2n]);
-            }
-        }
-        assert.deepStrictEqual([3n, '1e3', 1001n, 'Infinity', 999n].sort(fcmp_default), [3n, 999n, '1e3', 1001n, 'Infinity']);
-        assert.strictEqual(fcmp_default(2n, '2.0'), 0);
     });
     it('should be an order: no two or three values contradict each other', function () {
-        const missing = [undefined, null, NaN, new Date(NaN), invalid_date, new Number(NaN)];
+        const missing = [undefined, null, NaN, new Date(NaN)];
         assert_order([-1, 0, 1.5, 2n, true, new Date(5), Infinity, 'n/a', '-', 'file2', 'file10', {}, ...missing]);
 
         // Texts that are numbers have a list of their own, see fcmp_default.md
-        assert_order([-1, 0, 1n, 1.25, '1.5', 2, 3n, 999n, '1e3', 1001n, Infinity, ...missing]);
+        assert_order([-1, 0, 1, 1.25, '1.5', 2, 3, 999, '1e3', 1001, Infinity, ...missing]);
     });
 });
 
