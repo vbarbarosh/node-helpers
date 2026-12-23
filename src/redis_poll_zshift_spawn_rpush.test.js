@@ -2,7 +2,10 @@ const assert = require('assert');
 const fs = require('fs');
 const fs_path_resolve = require('./fs_path_resolve');
 const fs_tempdir = require('./fs_tempdir');
+const pid_exists = require('./pid_exists');
+const pid_stat = require('./pid_stat');
 const redis_poll_zshift_spawn_rpush = require('./redis_poll_zshift_spawn_rpush');
+const wait_while = require('./wait_while');
 
 describe('redis_poll_zshift_spawn_rpush', function () {
     it('should skip valid-JSON non-object entries and keep polling', async function () {
@@ -54,6 +57,39 @@ describe('redis_poll_zshift_spawn_rpush', function () {
         const {redis} = await run_job('timeout 3 cat >/dev/null\n');
         assert.strictEqual(redis.pushed.at(-1).type, 'resolve');
     });
+    it('should end a job that is still running when its message expires', async function () {
+        this.timeout(10000);
+        const {redis} = await run_job('exec sleep 3\n', 300);
+        assert.strictEqual(redis.pushed.at(-1).type, 'error');
+        assert.match(redis.pushed.at(-1).value, /Expired/);
+    });
+    it('should end what the job has started as well', async function () {
+        if (!pid_stat(process.pid)) {
+            this.skip(); // a system without /proc
+        }
+        this.timeout(20000);
+
+        // The one that hangs is started by a program of the job
+        const {log, redis} = await run_job('sh -c "sleep 30 & echo pid \\$!; wait"\n', 1500);
+        assert.match(redis.pushed.at(-1).value, /Expired/);
+        const pid = Number(log.lines.join('\n').match(/pid (\d+)/)[1]);
+        const deadline = Date.now() + 5000;
+        await wait_while(() => pid_exists(pid) && (Date.now() < deadline));
+        const is_left = pid_exists(pid);
+        if (is_left) {
+            process.kill(pid);
+        }
+        assert.strictEqual(is_left, false);
+    });
+    it('should take a job for done that has ended before its message expires', async function () {
+        // What it leaves behind holds the answer back for a second, over the expiry
+        const {redis} = await run_job('sleep 3 &\n', 500);
+        assert.strictEqual(redis.pushed.at(-1).type, 'resolve');
+    });
+    it('should not end a job whose message is valid for months', async function () {
+        const {redis} = await run_job('sleep 0.2\n', 60*24*60*60*1000);
+        assert.strictEqual(redis.pushed.at(-1).type, 'resolve');
+    });
     it('should keep the lines that come after the job has exited', async function () {
         const {log, redis} = await run_job(`(sleep 0.1; echo 'out of memory' >&2) &\nexit 3\n`);
         assert.ok(log.lines.includes('[worker_stderr] out of memory'), log.lines.join('\n'));
@@ -85,9 +121,9 @@ describe('redis_poll_zshift_spawn_rpush', function () {
 });
 
 // Runs one job, a shell script, through the poll loop
-async function run_job(script)
+async function run_job(script, valid_ms = 60*1000)
 {
-    const redis = make_fake_redis([JSON.stringify({uid: 'u1', expires_at: new Date(Date.now() + 60*1000).toJSON()})]);
+    const redis = make_fake_redis([JSON.stringify({uid: 'u1', expires_at: new Date(Date.now() + valid_ms).toJSON()})]);
     const log = make_log();
     await fs_tempdir(async function (d) {
         const spawn_command = fs_path_resolve(d, 'job');

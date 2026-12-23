@@ -21,6 +21,9 @@ iterations.
   strings), and messages without `uid` are skipped; a missing or past
   `expires_at` fails the message (payloads carry signed urls with limited
   lifetime).
+- A job still running at `expires_at` is ended, and with it all that it has
+  started (`SIGTERM`, `SIGKILL` five seconds later); its message fails. On a
+  system without `/proc` only the job's own process is ended.
 - `options.log` must provide `spawn()`; queue access goes through
   `redis_zshift`/`redis_rpush`, so any redis client from redis@1 to redis@6
   works. See `redis_poll_zshift_callback_rpush` for the in-process

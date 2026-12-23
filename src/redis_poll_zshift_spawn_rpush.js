@@ -4,6 +4,8 @@ const fs_path_resolve = require('./fs_path_resolve');
 const fs_tempdir = require('./fs_tempdir');
 const fs_write_json = require('./fs_write_json');
 const ignore = require('./ignore');
+const pid_descendants = require('./pid_descendants');
+const pid_kill_grace = require('./pid_kill_grace');
 const random_int = require('./random_int');
 const redis_rpush = require('./redis_rpush');
 const redis_zshift = require('./redis_zshift');
@@ -139,24 +141,46 @@ async function worker(log, request, options)
             let end_stdout = function () {};
             let end_stderr = function () {};
             let end_user_friendly_status = function () {};
+            let is_expired = false;
+            let timer = null;
 
             await fs_write_json(fs_path_resolve(d, 'request.json'), request);
 
             // No input: a job that reads it to the end would wait for ever
             const proc = child_process.spawn(spawn_command, [], {cwd: d, stdio: ['ignore', 'pipe', 'pipe', 'pipe']});
+
+            // What a job makes after `expires_at` cannot be uploaded any more. A timer takes
+            // 24.8 days at most and fires at once when given more: such a job goes on
+            const remain = new Date(request.expires_at).getTime() - Date.now();
+            if (remain < 2**31) {
+                timer = setTimeout(expire, remain);
+            }
             try {
                 await new Promise(function (resolve, reject) {
                     proc.once('error', reject);
+
                     // The job's last lines may come after 'exit', but not after 'close'. A
                     // process it has left behind holds 'close' back: wait a second, no longer
                     proc.once('close', end);
-                    proc.once('exit', (code, signal) => setTimeout(end, 1000, code, signal).unref());
+                    proc.once('exit', function (code, signal) {
+                        clearTimeout(timer);
+                        setTimeout(end, 1000, code, signal).unref();
+                    });
+
                     // A signal-killed process exits with code = null: only 0 is a success
                     function end(code, signal) {
-                        code === 0 ? resolve() : reject(new Error(`Process terminated with code ${code} and signal ${signal}`));
+                        if (is_expired) {
+                            reject(new Error('Expired: the job was still running, and was ended'));
+                        }
+                        else if (code === 0) {
+                            resolve();
+                        }
+                        else {
+                            reject(new Error(`Process terminated with code ${code} and signal ${signal}`));
+                        }
                     }
-                    end_stdout = stream_data_ln(proc.stdout, line => log(`[${log_worker_stdout}] ${line}`));
-                    end_stderr = stream_data_ln(proc.stderr, line => log(`[${log_worker_stderr}] ${line}`));
+                    end_stdout = stream_data_ln(proc.stdout, v => log(`[${log_worker_stdout}] ${v}`));
+                    end_stderr = stream_data_ln(proc.stderr, v => log(`[${log_worker_stderr}] ${v}`));
                     end_user_friendly_status = stream_data_ln(proc.stdio[3], function (line) {
                         log(`[${log_worker_user_friendly_status}] ${line}`);
                         redis_rpush(redis, redis_output_queue, JSON.stringify({uid, version, type: 'user_friendly_status', value: line})).catch(ignore);
@@ -164,9 +188,18 @@ async function worker(log, request, options)
                 });
             }
             finally {
+                clearTimeout(timer);
                 end_stdout();
                 end_stderr();
                 end_user_friendly_status();
+            }
+            function expire() {
+                is_expired = true;
+
+                // What hangs is often a program that the job has started
+                for (const pid of [proc.pid, ...pid_descendants(proc.pid)]) {
+                    pid_kill_grace(pid).catch(ignore);
+                }
             }
         });
     }
