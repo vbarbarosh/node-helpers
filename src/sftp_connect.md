@@ -44,8 +44,8 @@ earlier 3.x; later versions connect again.
 
 **A slow transfer.** `ssh2` builds its encryption when it is installed. Without
 it `ssh2` falls back to JavaScript, says nothing at run time, and a transfer
-takes about forty times as long (10 MiB in 20 s instead of 0.5 s). `true` here
-means that it is there:
+takes about twenty times as long (10 MiB from OpenSSH in 7 s instead of 0.4 s).
+`true` here means that it is there:
 
 ```sh
 node -p "require('ssh2/lib/protocol/crypto').bindingAvailable"
