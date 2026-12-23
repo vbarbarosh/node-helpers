@@ -34,6 +34,13 @@ describe('sftp_get_stream_range', function () {
         assert.strictEqual(rs.total, BODY.length);
         assert.deepStrictEqual(await read_all(rs), BODY.subarray(10, 20));
     });
+    for (const {args, first} of [{args: [], first: 0}, {args: [99990], first: 99990}]) {
+        it(`should read to the end when no last byte is given [args=${args}]`, async function () {
+            const rs = await sftp_get_stream_range(server.url('/data.bin'), ...args);
+            assert.deepStrictEqual(rs.content_range, {type: 'bytes', first, last: BODY.length - 1, total: BODY.length});
+            assert.deepStrictEqual(await read_all(rs), BODY.subarray(first));
+        });
+    }
     for (const pathname of ['/50%25%20off.bin', '/50% off.bin']) {
         it(`should find a file with a blank in its name [${pathname}]`, async function () {
             const rs = await sftp_get_stream_range(server.url(pathname), 10, 19);

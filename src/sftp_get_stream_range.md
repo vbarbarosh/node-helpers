@@ -2,7 +2,8 @@ Opens a byte range of a remote file over sftp and returns it as a readable
 stream. The URL carries the connection details
 (`sftp://user:pass@host:port/path`); credentials and path are percent-decoded,
 so a file name goes into it as `encodeURIComponent(name)`; the port defaults
-to 22. `first` and `last` are inclusive byte offsets.
+to 22. `first` and `last` are inclusive byte offsets; left out, they are the
+first and the last byte of the file.
 
 To have the server verified, pin its host key: add
 `?fingerprint=SHA256:...` to the URL or pass `{fingerprint}`. A server with

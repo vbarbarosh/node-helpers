@@ -4,7 +4,7 @@ const stream = require('stream');
 const url_parse = require('./url_parse');
 const waitcb = require('./waitcb');
 
-async function sftp_get_stream_range(url, first, last, {user_friendly_status = ignore, fingerprint} = {})
+async function sftp_get_stream_range(url, first = 0, last = Infinity, {user_friendly_status = ignore, fingerprint} = {})
 {
     // Decoded: a URL has a blank as %20. A % that encodes nothing stays
     const pathname = url_parse(url).pathname.replace(/(%[0-9a-f]{2})+/gi, v => decodeURIComponent(v));
