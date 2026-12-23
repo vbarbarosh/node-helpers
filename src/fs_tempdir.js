@@ -12,7 +12,7 @@ const mkdtemp = util.promisify(fs.mkdtemp);
 // * http://www.tldp.org/LDP/abs/html/exitcodes.html from https://stackoverflow.com/q/14031763/1478566
 // * https://www.exratione.com/2013/05/die-child-process-die/
 
-// A single shared SIGINT listener no matter how many calls are in flight:
+// A single shared listener for a signal no matter how many calls are in flight:
 // one listener per call trips MaxListenersExceededWarning at 10+ concurrent calls.
 const cleanups = new Set();
 
@@ -20,7 +20,14 @@ async function fs_tempdir(fn)
 {
     cleanups.add(clean);
     if (cleanups.size === 1) {
-        process.on('SIGINT', sigint);
+        process.on('SIGINT', on_signal);
+        for (const signal of ['SIGTERM', 'SIGHUP']) {
+            // Only where the signal ends the program: one that listens itself may
+            // finish its work, and so may the first process of a container
+            if (!process.listenerCount(signal) && (process.pid !== 1)) {
+                process.on(signal, on_signal);
+            }
+        }
     }
 
     let d = null, out;
@@ -30,30 +37,33 @@ async function fs_tempdir(fn)
     }
     finally {
         // A directory that stays must not hide the result of fn, or its error
-        await clean().catch(ignore);
+        await clean(fs_rmrf).catch(ignore);
     }
     return out;
 
-    async function clean() {
+    async function clean(rm) {
         if (!cleanups.delete(clean)) {
             return;
         }
         if (cleanups.size === 0) {
-            process.removeListener('SIGINT', sigint);
+            process.removeListener('SIGINT', on_signal);
+            process.removeListener('SIGTERM', on_signal);
+            process.removeListener('SIGHUP', on_signal);
         }
         if (d) {
-            await fs_rmrf(d);
+            await rm(d);
         }
     }
 }
 
-async function sigint()
+function on_signal(signal)
 {
-    for (const clean of [...cleanups]) {
-        await clean().catch(ignore);
+    // In one go: a job that went on without its directory would fail meanwhile
+    for (const clean of Array.from(cleanups)) {
+        clean(v => fs.rmSync(v, {recursive: true})).catch(ignore);
     }
     // https://stackoverflow.com/questions/14031763/doing-a-cleanup-action-just-before-node-js-exits#comment68567869_21947851
-    process.kill(process.pid, 'SIGINT');
+    process.kill(process.pid, signal);
 }
 
 module.exports = fs_tempdir;

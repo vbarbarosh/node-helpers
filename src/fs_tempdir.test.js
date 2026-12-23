@@ -1,6 +1,10 @@
 const assert = require('assert');
+const events = require('events');
 const fs = require('fs');
 const fs_tempdir = require('./fs_tempdir');
+const ignore = require('./ignore');
+const shell_spawn = require('./shell_spawn');
+const stream = require('stream/consumers');
 
 describe('fs_tempdir', function () {
     it('should resolve with the fn result and remove the directory', async function () {
@@ -40,9 +44,50 @@ describe('fs_tempdir', function () {
         await Promise.all(Array.from({length: 15}, () => fs_tempdir(async function () {
             seen.push(process.listenerCount('SIGINT'));
         })));
-        assert.deepStrictEqual([...new Set(seen)], [before + 1]);
+        assert.deepStrictEqual(Array.from(new Set(seen)), [before + 1]);
         assert.strictEqual(process.listenerCount('SIGINT'), before);
     });
+    for (const signal of ['SIGTERM', 'SIGHUP']) {
+        it(`should leave ${signal} to a program that listens to it itself`, async function () {
+            process.on(signal, ignore);
+            try {
+                const before = process.listenerCount(signal);
+                assert.strictEqual(await fs_tempdir(() => process.listenerCount(signal)), before);
+            }
+            finally {
+                process.removeListener(signal, ignore);
+            }
+        });
+    }
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+        it(`should remove the directory in one go when ${signal} ends the program`, async function () {
+            // The limit only ends a test that hangs: a busy computer may need seconds to start a program
+            this.timeout(20000);
+            const code = `
+                const fs = require('fs');
+                const fs_tempdir = require('./fs_tempdir');
+                const timers = require('timers/promises');
+
+                fs_tempdir(async function (d) {
+                    for (let i = 0; i < 200; ++i) {
+                        fs.writeFileSync(d + '/' + i, '');
+                    }
+                    console.log(d);
+                    for (let i = 0; (i < 20000) && (fs.readdirSync(d).length === 200); ++i) {
+                        await timers.setTimeout(1);
+                    }
+                    console.log('The job went on without its files');
+                });
+            `;
+            const proc = shell_spawn([process.execPath, '-e', code], {cwd: __dirname});
+            const output = stream.text(proc.stdout);
+            const [line] = await events.once(proc.stdout, 'data');
+            proc.kill(signal);
+            assert.deepStrictEqual(await events.once(proc, 'exit'), [null, signal]);
+            assert.strictEqual(await output, String(line));
+            assert.strictEqual(fs.existsSync(String(line).trim()), false);
+        });
+    }
 });
 
 async function fs_tempdir_unremovable(fn)
