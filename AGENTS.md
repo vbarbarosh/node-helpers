@@ -16,6 +16,14 @@
 - Do not separate built-in, third-party, and local imports into different
   groups.
 
+## Progress Lines
+
+- The form of a progress line is settled:
+  `25.25% | 5.0MB of 15.0MB at 10.0MB/s ETA 00:00:05 duration=00:00:01`.
+  `src/format_progress_bytes.md` has it part by part.
+- Do not change the form, nor which form a download or a stream shows, unless
+  the user asks for it.
+
 <!-- rules: begin https://github.com/vbarbarosh/rules fc5901b2bd8e6667fab04a8fa2e3b7fd7bd2ad6b 2026-12-22 -->
 
 ## Rulebook
