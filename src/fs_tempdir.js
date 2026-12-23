@@ -58,6 +58,19 @@ async function fs_tempdir(fn)
 
 function on_signal(signal)
 {
+    if ((signal !== 'SIGINT') && (process.listenerCount(signal) > 1)) {
+        // Somebody began to listen during the call: a program may finish its work,
+        // and the package signal-exit ends it once it is the only one that listens
+        process.removeListener(signal, on_signal);
+        return;
+    }
+
+    // After the other listeners, which may still need the directory
+    process.nextTick(program_end, signal);
+}
+
+function program_end(signal)
+{
     // In one go: a job that went on without its directory would fail meanwhile
     for (const clean of Array.from(cleanups)) {
         clean(v => fs.rmSync(v, {recursive: true})).catch(ignore);

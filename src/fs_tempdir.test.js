@@ -5,6 +5,7 @@ const fs_tempdir = require('./fs_tempdir');
 const ignore = require('./ignore');
 const shell_spawn = require('./shell_spawn');
 const stream = require('stream/consumers');
+const timers = require('timers/promises');
 
 describe('fs_tempdir', function () {
     it('should resolve with the fn result and remove the directory', async function () {
@@ -59,6 +60,72 @@ describe('fs_tempdir', function () {
             }
         });
     }
+    for (const signal of ['SIGTERM', 'SIGHUP']) {
+        it(`should leave ${signal} to a program that begins to listen during the call`, async function () {
+            let calls = 0;
+            try {
+                await fs_tempdir(async function (d) {
+                    process.on(signal, listener);
+                    process.kill(process.pid, signal);
+                    await timers.setTimeout(100);
+                    assert.strictEqual(calls, 1);
+                    assert.ok(fs.existsSync(d));
+                });
+            }
+            finally {
+                process.removeListener(signal, listener);
+            }
+
+            function listener() {
+                ++calls;
+            }
+        });
+    }
+    it('should leave the directory to a SIGINT listener of the program first', async function () {
+        this.timeout(20000);
+        const code = `
+            const fs = require('fs');
+            const fs_tempdir = require('./fs_tempdir');
+            const timers = require('timers/promises');
+
+            fs_tempdir(async function (d) {
+                process.on('SIGINT', function () {
+                    fs.rmdirSync(d);
+                    process.exit();
+                });
+                process.kill(process.pid, 'SIGINT');
+                await timers.setTimeout(10000);
+            });
+        `;
+        const proc = shell_spawn([process.execPath, '-e', code], {cwd: __dirname});
+        assert.deepStrictEqual(await events.once(proc, 'exit'), [0, null]);
+    });
+    it('should let a package that begins to listen during the call end the program', async function () {
+        this.timeout(20000);
+        const code = `
+            const fs_tempdir = require('./fs_tempdir');
+            const timers = require('timers/promises');
+
+            fs_tempdir(async function () {
+                // As the package signal-exit does
+                process.on('SIGTERM', function tidy() {
+                    if (process.listenerCount('SIGTERM') === 1) {
+                        process.removeListener('SIGTERM', tidy);
+                        process.kill(process.pid, 'SIGTERM');
+                    }
+                });
+                process.kill(process.pid, 'SIGTERM');
+                await timers.setTimeout(10000);
+            });
+        `;
+
+        // Its directory is left behind, and goes with this one
+        await fs_tempdir(async function (d) {
+            const env = {...process.env, TMPDIR: d};
+            const proc = shell_spawn([process.execPath, '-e', code], {cwd: __dirname, env});
+            assert.deepStrictEqual(await events.once(proc, 'exit'), [null, 'SIGTERM']);
+        });
+    });
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
         it(`should remove the directory in one go when ${signal} ends the program`, async function () {
             // The limit only ends a test that hangs: a busy computer may need seconds to start a program
