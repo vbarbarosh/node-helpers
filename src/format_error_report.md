@@ -75,8 +75,10 @@ the error object itself is not modified.
 secret-looking name, in the query and in the fragment, separated by `&` or
 `;` (`?token=abc&page=2` becomes `?token=***&page=2`). A value that is itself
 a URL or JSON, percent-encoded or not, is masked inside by the same rules,
-three levels deep; what lies deeper is masked as a whole. The links of a list
-and the texts of one JSON lie side by side, on one level.
+three levels deep; what is encoded deeper still is masked as a whole. The links
+of a list and the texts of one JSON lie side by side, on one level, but a value
+in brackets (`?ids=[1]`) puts the links after it one level deeper. A secret may
+have a blank in it: in a text of JSON the words after it are masked too.
 The rest of the URL is reported verbatim.
 
 **Response body:** in a JSON body the value of every secret-looking name is
@@ -87,6 +89,7 @@ body has, and however deep they lie, no more of them is looked at than the
 report has room for; a single text is masked whole before it is cut.
 
 **Not masked:** a secret carried in the path of a URL (a bot token, a
-webhook address), or in a URL that is encoded twice inside another one, and a
-response body that Axios did not parse as JSON, a text or a Buffer, which is
-only truncated to 10240 characters. The request body is never included.
+webhook address), in a URL that is encoded twice inside another one, or in JSON
+that is a text of other JSON, and a response body that Axios did not parse as
+JSON, a text or a Buffer, which is only truncated to 10240 characters. The
+request body is never included.

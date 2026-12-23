@@ -236,6 +236,8 @@ describe('format_error_report', function () {
         const values = [
             links.join(','),
             `${links.join(',')},https://img.example/icons//g@2x.png?at=10:30`,
+            `${links.join(',')},https://img.example/g.png?off=10%25`,
+            `${links.join(',')},https://img.example/g.png?off=10%`,
             JSON.stringify(links),
             JSON.stringify({a: links[0], b: links[1], c: links[2], size: 100}),
             JSON.stringify(['me?fields=id', 'me/friends?limit=5', 'me/photos?limit=5', 'me/likes?limit=5'].map(v => ({method: 'GET', relative_url: v}))),
@@ -251,6 +253,8 @@ describe('format_error_report', function () {
         const items = [
             ['https://a.example/?w=1,https://u:SECRET@b.example/?w=2,//u:SECRET@c.example/', 'https://a.example/?w=1,https://***@b.example/?w=2,//***@c.example/'],
             ['https://a.example/?w=1,https://b.example/?token=SECRET,https://c.example/?w=3', 'https://a.example/?w=1,https://b.example/?token=***'],
+            ['https://a.example/?w=9%,https://b.example/?token=SECRET', 'https://a.example/?w=9%,https://b.example/?token=***'],
+            ['https://a.example/,https://u:SECRET@b.example/', 'https://a.example/,https://***@b.example/'],
             ['https://a.example/?w=1,https://b.example/?state={"password":"SECRET"}', 'https://a.example/?w=1,https://b.example/?state={"password":"***"}'],
             ['["https://a.example/?w=1","/b?token=SECRET","https://u:SECRET@c.example/?w=3"]', '["https://a.example/?w=1","/b?token=***","https://***@c.example/?w=3"]'],
         ];

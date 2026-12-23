@@ -303,8 +303,9 @@ function mask_url(url, depth = 0)
     }
     return String(url)
         // everything up to the last "@" of the authority: a password may
-        // hold an "@" of its own; a scheme-relative //user:pass@host too
-        .replace(/^((?:[a-z][a-z0-9+.-]*:)?\/\/)[^/?#]*@/i, `$1${MASK}@`)
+        // hold an "@" of its own; a scheme-relative //user:pass@host too, and
+        // each link in a list, but not what follows a `//` in a path
+        .replace(/(?<![\w+./-])\/\/[^/?#]*@/g, `//${MASK}@`)
         // name=value pairs of the query and of the fragment, split by & or ;
         .replace(/([?&;#])([^=&;#?]*)=([^&;#]*)/g, function (match, sep, name, value) {
             if (is_sensitive_query_name(name)) {
@@ -325,10 +326,10 @@ function mask_value(value, depth)
     if (!/[:=%{[]/.test(value)) {
         return value;
     }
-    if ((depth >= 3) && /[%{[]/.test(value)) {
+    if ((depth >= 3) && /%[0-9a-f]{2}|[{[]/i.test(value)) {
         return MASK;
     }
-    if (!/%|^\s*[{[]/.test(value)) {
+    if (!/%[0-9a-f]{2}|^\s*[{[]/i.test(value)) {
         return mask_links(value, depth);
     }
     let decoded = value;
@@ -371,19 +372,16 @@ function mask_value(value, depth)
  */
 function mask_links(value, depth)
 {
-    // The user and the password of each link, but not what follows a `//` in a path
-    const masked = value.replace(/(?<![\w+./-])\/\/[^/?#]*@/g, `//${MASK}@`);
-
-    for (const match of masked.matchAll(/\?([^=?]*)=/g)) {
+    for (const match of value.matchAll(/\?([^=?]*)=/g)) {
         const end = match.index + match[0].length;
         if (is_sensitive_query_name(match[1])) {
-            return masked.slice(0, end) + MASK;
+            return value.slice(0, end) + MASK;
         }
-        if (/^\s*[{[]/.test(masked.slice(end))) {
-            return masked.slice(0, end) + mask_value(masked.slice(end), depth + 1);
+        if (/^\s*[{[]/.test(value.slice(end))) {
+            return value.slice(0, end) + mask_value(value.slice(end), depth + 1);
         }
     }
-    return masked;
+    return value;
 }
 
 /**
