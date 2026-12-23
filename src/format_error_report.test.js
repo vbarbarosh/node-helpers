@@ -277,7 +277,18 @@ describe('format_error_report', function () {
             message: 'n/a',
             value: {status: 507, reason: 'disk full', password: '***'},
         });
-        assert.deepStrictEqual(report_json({id: 1n, message: 'lost'}), {message: 'lost', value: 'n/a (Do not know how to serialize a BigInt)'});
+        assert.deepStrictEqual(report_json({id: 1n, message: 'lost'}), {message: 'lost', value: {id: '1', message: 'lost'}});
+    });
+    it('should report of a thrown object what it has room for', function () {
+        const {value} = report_json({at: new Date(0), items: new Array(5000).fill(0), last: 1});
+        assert.deepStrictEqual([value.at, value.items[0], value.items.at(-1), value.last, value['…']], ['1970-01-01T00:00:00.000Z', 0, '…', undefined, '…']);
+        assert.ok(value.items.length < 2000, value.items.length);
+        assert.strictEqual(report_json({text: 'x'.repeat(20000)}).value.text, `${'x'.repeat(10240)}…`);
+        const loop = {status: 507};
+        loop.self = [loop];
+        assert.deepStrictEqual(report_json(loop).value, {status: 507, self: ['[Circular]']});
+        const broken = Object.defineProperty({}, 'status', {enumerable: true, get: fail});
+        assert.strictEqual(report_json(broken).value, 'n/a (This value was to be left alone)');
     });
     it('should not take an error with a config of its own for an axios error', function () {
         const report = report_json(Object.assign(new Error('pool is empty'), {code: 'E_POOL', config: {host: 'db'}}));
@@ -308,6 +319,11 @@ describe('format_error_report', function () {
             const masked = {code: 'E17', access_token: '***', next: 'https://a.invalid/?token=***', user: {password: '***', name: 'joe'}};
             assert.strictEqual(report_answer({data}), `401 Unauthorized\n\n${JSON.stringify(masked, null, 4)}`);
         });
+        it('should have the code of the error in any spelling, and no cookie', function () {
+            const data = {Code: 'NoSuchKey', CODE: 'E17', '@code': 'E18', headers: {Cookie: 'sid=SECRET', 'Set-Cookie': ['sid=SECRET; HttpOnly']}};
+            const masked = {Code: 'NoSuchKey', CODE: 'E17', '@code': 'E18', headers: {Cookie: '***', 'Set-Cookie': '***'}};
+            assert.strictEqual(report_answer({data}), `401 Unauthorized\n\n${JSON.stringify(masked, null, 4)}`);
+        });
         it('should be there without a reason phrase', function () {
             assert.strictEqual(report_answer({statusText: '', data: 'expired'}), '401\n\nexpired');
             assert.strictEqual(report_answer({statusText: undefined, data: null}), '401\n\nn/a');
@@ -322,12 +338,37 @@ describe('format_error_report', function () {
         it('should be cut when it is long', function () {
             assert.strictEqual(report_answer({data: {text: 'x'.repeat(20000)}}).length, '401 Unauthorized\n\n'.length + 10240);
         });
-        it('should not break the report when it is nested too deep', function () {
-            const data = JSON.parse(`${'{"a":'.repeat(50000)}1${'}'.repeat(50000)}`);
-            assert.strictEqual(report_answer({data}), '401 Unauthorized\n\n"n/a (Maximum call stack size exceeded)"');
+        it('should be looked at only as far as the report has room for', function () {
+            const items = new Array(3000).fill(0);
+            const names = Object.fromEntries(items.map((v, i) => [`n${i}`, v]));
+            const beginnings = [items, names].map(v => JSON.stringify(v, null, 4).slice(0, 10240));
+            // Whoever reads the last value fails
+            Object.defineProperty(items, 2999, {get: fail});
+            Object.defineProperty(names, 'n2999', {get: fail});
+            assert.strictEqual(report_answer({data: items}), `401 Unauthorized\n\n${beginnings[0]}`);
+            assert.strictEqual(report_answer({data: names}), `401 Unauthorized\n\n${beginnings[1]}`);
+        });
+        it('should not break the report when it is nested deep', function () {
+            this.timeout(2000);
+            // 92 KB; written out with its blanks, a gigabyte
+            const data = JSON.parse(`${'{"a":'.repeat(4000)}[${'0,'.repeat(34000)}0]${'}'.repeat(4000)}`);
+            assert.match(report_answer({data}), /^401 Unauthorized\n\n\{\n {4}"a": \{\n {8}"a": \{\n[^]{10000,}$/);
+            const deeper = JSON.parse(`${'['.repeat(50000)}1${']'.repeat(50000)}`);
+            assert.strictEqual(report_answer({data: deeper}).length, '401 Unauthorized\n\n'.length + 10240);
+        });
+        it('should not break the report when it is an object of an odd kind', function () {
+            // Of querystring.parse(), for one: it has no prototype
+            const data = Object.assign(Object.create(null), {error: 'expired'});
+            assert.strictEqual(report_answer({data}), '401 Unauthorized\n\n{\n    "error": "expired"\n}');
+            assert.strictEqual(report_answer({data: Object.create(data)}), '401 Unauthorized\n\nn/a (Cannot convert object to primitive value)');
         });
     });
 });
+
+function fail()
+{
+    throw new Error('This value was to be left alone');
+}
 
 function report_json(error)
 {

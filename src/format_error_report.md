@@ -17,7 +17,8 @@ errors get special treatment; everything else becomes indented JSON.
   `AggregateError`. An Axios error among them is given as the lines of its own
   report. Ten errors in all: `… and 37 more` stands for the others.
 - A thrown value that is no error — a text or a number is the `message`; a
-  plain object is given as `value`, its secrets masked.
+  plain object is given as `value`, its secrets masked, and `…` in place of
+  what goes beyond the size of a body.
 - Any other property of an error is left out: it may hold a password, as the
   `input` of an invalid URL does.
 - Falsy error — `{"error":null}`-style JSON; `undefined` is reported as the
@@ -76,7 +77,10 @@ a URL or JSON, percent-encoded or not, is masked inside by the same rules.
 The rest of the URL is reported verbatim.
 
 **Response body:** in a JSON body the value of every secret-looking name is
-masked, except `code`, which says there what went wrong.
+masked, and so are the headers listed above, which some servers send back;
+`code`, in any spelling, is not: there it says what went wrong. A secret inside
+a text (`{"message": "token abc is invalid"}`) stays. However large or deep a
+body is, no more of it is looked at than the report has room for.
 
 **Not masked:** a secret carried in the path of a URL (a bot token, a
 webhook address), and a response body that Axios did not parse as JSON, a text

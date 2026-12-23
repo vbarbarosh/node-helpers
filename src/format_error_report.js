@@ -2,6 +2,9 @@ const json_stringify_safe = require('./json_stringify_safe');
 
 const MASK = '***';
 
+// As much of an answer as the report has room for
+const MAX_BODY = 10240;
+
 // A log takes only so much of one report, and an AggregateError may hold
 // thousands of errors
 const MAX_ERRORS = 10;
@@ -210,7 +213,7 @@ function fm_answer(response)
 {
     // HTTP/2 has no reason phrase, and some servers send none
     const status = `${response.status} ${response.statusText || ''}`.trim();
-    return `${status}\n\n${fm_body(response.data).slice(0, 10240) || 'n/a'}`;
+    return `${status}\n\n${fm_body(response.data).slice(0, MAX_BODY) || 'n/a'}`;
 }
 
 /**
@@ -225,7 +228,13 @@ function fm_body(data)
     if (typeof data?.pipe === 'function') {
         return 'n/a (a stream)';
     }
-    return String(data ?? '');
+    try {
+        return String(data ?? '');
+    }
+    catch (error) {
+        // an object that cannot be written as text: the report goes on without it
+        return `n/a (${error.message})`;
+    }
 }
 
 // A list or a plain object, but not a Buffer or a stream
@@ -234,7 +243,8 @@ function is_parsed_json(data)
     if (!data || typeof data !== 'object') {
         return false;
     }
-    return Array.isArray(data) || Object.getPrototypeOf(data) === Object.prototype;
+    // querystring.parse() gives an object with no prototype
+    return Array.isArray(data) || [Object.prototype, null].includes(Object.getPrototypeOf(data));
 }
 
 /**
@@ -329,30 +339,68 @@ function mask_value(value, depth)
     return decoded === value ? masked : encodeURIComponent(masked);
 }
 
-/**
- * Returns a masked copy of an answer. It may have millions of values, and the
- * report has room for a few hundred: those after 10,240 are not looked at.
- */
+// A masked copy of an answer, of as much of it as the report has room for
 function mask_parsed_json(data)
 {
-    let count = 0;
     try {
-        return JSON.parse(json_stringify_safe(data, mask));
+        return copy_masked(data, [], {chars: MAX_BODY});
     }
     catch (error) {
-        // nested too deep, or a BigInt: the report goes on without it
+        // a property that cannot be read: the report goes on without it
         return `n/a (${error.message})`;
     }
-    function mask(name, value) {
-        count++;
-        if (count > 10240) {
-            return '…';
-        }
-        if (is_sensitive_body_name(name)) {
-            return MASK;
-        }
-        return mask_text(value);
+}
+
+/**
+ * An answer may have millions of values, or thousands of levels. Written as
+ * JSON each value takes a line, four blanks deeper on every level: `budget`
+ * counts them, and once the report is full nothing more is looked at. `…`
+ * stands for what is left out.
+ */
+function copy_masked(value, parents, budget)
+{
+    if (typeof value?.toJSON === 'function') {
+        value = value.toJSON(); // a Date
     }
+    if (typeof value === 'bigint') {
+        return String(value); // JSON has no such number
+    }
+    if (typeof value === 'string') {
+        const text = mask_text(value);
+        budget.chars -= text.length;
+        return text.length > MAX_BODY ? `${text.slice(0, MAX_BODY)}…` : text;
+    }
+    if (!value || typeof value !== 'object') {
+        return value;
+    }
+    if (parents.includes(value)) {
+        return '[Circular]';
+    }
+    const inside = [...parents, value];
+    // The blanks, one character at least, and the end of the line
+    const line = 4*inside.length + 2;
+    if (Array.isArray(value)) {
+        const out = [];
+        for (const item of value) {
+            if (budget.chars <= 0) {
+                out.push('…');
+                break;
+            }
+            budget.chars -= line;
+            out.push(copy_masked(item, inside, budget));
+        }
+        return out;
+    }
+    const entries = [];
+    for (const name of Object.keys(value)) {
+        if (budget.chars <= 0) {
+            entries.push(['…', '…']);
+            break;
+        }
+        budget.chars -= line + name.length;
+        entries.push([name, is_sensitive_body_name(name) ? MASK : copy_masked(value[name], inside, budget)]);
+    }
+    return Object.fromEntries(entries); // `__proto__` is a name like any other
 }
 
 function mask_json(value)
@@ -380,10 +428,14 @@ function mask_text(text)
     return text.replace(/(?:(?<![a-z0-9+.-])[a-z][a-z0-9+.-]*:)?\/\/[^\s"'<>\\)]+/gi, v => mask_url(v));
 }
 
-// `code` is a secret in a URL; in an answer it says what went wrong
+// `code` is a secret in a URL; in an answer it says what went wrong. Some
+// servers send the headers of the request back
 function is_sensitive_body_name(name)
 {
-    return name !== 'code' && is_sensitive_query_name(name);
+    if (whole_name(name) === 'code') {
+        return false;
+    }
+    return SENSITIVE_HEADERS.has(name.toLowerCase()) || is_sensitive_query_name(name);
 }
 
 function is_sensitive_query_name(name)
@@ -394,8 +446,7 @@ function is_sensitive_query_name(name)
     catch {
         // keep the raw name
     }
-    // whole names such as `apikey`, `accesstoken`, `api-key`, `session_id`
-    const whole = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const whole = whole_name(name);
     if (SENSITIVE_QUERY_WORDS.has(whole) || SENSITIVE_QUERY_NAMES.has(whole)) {
         return true;
     }
@@ -412,6 +463,12 @@ function is_sensitive_query_name(name)
             const bare = segment.replace(/(?<!\d)\d+$/, '').replace(/s$/, '');
             return SENSITIVE_QUERY_WORDS.has(bare) || SENSITIVE_QUERY_ENDINGS.some(v => bare.endsWith(v));
         });
+}
+
+// `apikey` for `api-key`, `API_KEY` and `apiKey`
+function whole_name(name)
+{
+    return name.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
 module.exports = format_error_report;
