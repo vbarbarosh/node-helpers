@@ -1,7 +1,13 @@
 const assert = require('assert');
+const child_process = require('child_process');
+const events = require('events');
+const fs = require('fs');
 const pgid_exists = require('./pgid_exists');
 const pgid_kill_grace = require('./pgid_kill_grace');
+const pid_exists = require('./pid_exists');
+const pid_stat = require('./pid_stat');
 const shell_spawn = require('./shell_spawn');
+const wait_while = require('./wait_while');
 
 describe('pgid_kill_grace', function() {
 
@@ -10,6 +16,37 @@ describe('pgid_kill_grace', function() {
         assert(pgid_exists(proc.pid));
         await pgid_kill_grace(proc.pid);
         assert(!pgid_exists(proc.pid));
+    });
+
+    it('should send SIGKILL when a program hands over to one that takes no notice of SIGTERM', async function () {
+        if (!pid_stat(process.pid)) {
+            this.skip(); // a system without /proc
+        }
+        const logs = [];
+        const readdirSync = fs.readdirSync;
+        const proc = shell_spawn([`${__dirname}/pgid_exists.d/zombie-leader.sh`, `${__dirname}/pgid_kill_grace.d/hand-over.sh`]);
+        const [pgid, pid] = String(await events.once(proc.stdout, 'data')).split(' ').map(Number);
+        try {
+            await wait_while(() => !pid_stat(pgid).zombie);
+
+            // The first look at /proc: the program hands over once the list is taken
+            const list = fs.readdirSync('/proc');
+            fs.readdirSync = function () {
+                fs.readdirSync = readdirSync;
+                while (pid_exists(pid)) {
+                    child_process.spawnSync('sleep', ['0.01']);
+                }
+                return list;
+            };
+            await pgid_kill_grace(pgid, {grace_timeout_ms: 300, log: v => logs.push(v)});
+            assert.match(logs.join('\n'), /sending SIGKILL/);
+            assert.strictEqual(pgid_exists(pgid), false);
+        }
+        finally {
+            fs.readdirSync = readdirSync;
+            process.kill(-pgid, 'SIGKILL');
+            proc.kill();
+        }
     });
 
     // handling errors and edge cases

@@ -28,6 +28,25 @@ describe('pid_exists', function () {
             proc.kill();
         }
     });
+    it('should return true when the first thread alone has ended', async function () {
+        if (!pid_stat(process.pid)) {
+            this.skip(); // a system without /proc
+        }
+        const proc = shell_spawn(['python3', `${__dirname}/pid_exists.d/first-thread-ends.py`]);
+        try {
+            await proc.init();
+        }
+        catch {
+            this.skip(); // a system without Python
+        }
+        try {
+            await wait_while(() => pid_stat(proc.pid).state !== 'Z');
+            assert.strictEqual(pid_exists(proc.pid), true);
+        }
+        finally {
+            proc.kill('SIGKILL');
+        }
+    });
     it('should return false for a pid which does not exist', function () {
         assert.strictEqual(pid_exists(999999), false); // 🎲 unlikely to exist
     });

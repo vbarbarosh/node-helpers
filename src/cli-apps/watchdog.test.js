@@ -55,6 +55,9 @@ describe('watchdog', function () {
         assert.match(stdout, /\[watchdog_end_ok\] pings=0/);
     });
     it('should end as the command did when a zombie stays in its group', async function () {
+        if (!fs.existsSync('/proc/self/stat')) {
+            this.skip(); // zombies count as alive there
+        }
         const env = {...process.env, WATCHDOG_INTERVAL: 10000, __TESTING__: 1};
         const stdout = await shell([`${__dirname}/watchdog.js`, `${__dirname}/watchdog.d/quick-exit-zombie-stays.js`], {env});
         assert.match(stdout, /\[watchdog_end_ok\] pings=0/);
