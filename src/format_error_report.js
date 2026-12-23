@@ -98,9 +98,9 @@ function fm_error(error, parents = [], budget = {errors: MAX_ERRORS})
         return axios_report + fm_axios_cause(error, parents, budget);
     }
     const out = {
-        code: error.code,
-        name: error.name,
-        message: mask_text(error.message ?? 'n/a'),
+        code: fm_field(error.code),
+        name: fm_field(error.name),
+        message: fm_field(error.message ?? 'n/a'),
         stack: error.stack && mask_text(String(error.stack)).split(/\n\s*/),
     };
     if (typeof error.response?.status === 'number') {
@@ -113,6 +113,13 @@ function fm_error(error, parents = [], budget = {errors: MAX_ERRORS})
     }
     Object.assign(out, fm_causes(error, parents, budget));
     return out;
+}
+
+// A thrown object may have an object for its message or its code too. A text is
+// given in full: a message may be long
+function fm_field(value)
+{
+    return (typeof value === 'string') ? mask_text(value) : mask_parsed_json(value);
 }
 
 // What led to an error: its `cause`, and the `errors` of an AggregateError

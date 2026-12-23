@@ -18,7 +18,8 @@ errors get special treatment; everything else becomes indented JSON.
   report. Ten errors in all: `… and 37 more` stands for the others.
 - A thrown value that is no error — a text or a number is the `message`; a
   plain object is given as `value`, its secrets masked, and `…` in place of
-  what goes beyond the size of a body.
+  what goes beyond the size of a body. So is an object that stands as the
+  `code`, the `name` or the `message` of an error.
 - Any other property of an error is left out: it may hold a password, as the
   `input` of an invalid URL does.
 - Falsy error — `{"error":null}`-style JSON; `undefined` is reported as the

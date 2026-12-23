@@ -355,6 +355,19 @@ describe('format_error_report', function () {
         });
         assert.deepStrictEqual(report_json({id: 1n, message: 'lost'}), {message: 'lost', value: {id: '1', message: 'lost'}});
     });
+    it('should mask the message, the code and the name of a thrown object, also when they are no texts', function () {
+        const link = 'https://user:SECRET@db.invalid/';
+        const values = [
+            [{reason: 'expired', token: 'SECRET'}, {reason: 'expired', token: '***'}],
+            [[link, 507], ['https://***@db.invalid/', 507]],
+            [link, 'https://***@db.invalid/'],
+            ['x'.repeat(20000), 'x'.repeat(20000)],
+        ];
+        for (const [value, expected] of values) {
+            const {message, code, name, cause} = report_json({message: value, code: value, name: value, cause: {message: value}});
+            assert.deepStrictEqual([message, code, name, cause.message], [expected, expected, expected, expected]);
+        }
+    });
     it('should report of a thrown object what it has room for', function () {
         const {value} = report_json({at: new Date(0), items: new Array(5000).fill(0), last: 1});
         assert.deepStrictEqual([value.at, value.items[0], value.items.at(-1), value.last, value['…']], ['1970-01-01T00:00:00.000Z', 0, '…', undefined, '…']);
