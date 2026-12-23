@@ -243,6 +243,7 @@ function is_parsed_json(data)
     if (!data || typeof data !== 'object') {
         return false;
     }
+
     // querystring.parse() gives an object with no prototype
     return Array.isArray(data) || [Object.prototype, null].includes(Object.getPrototypeOf(data));
 }
@@ -368,15 +369,16 @@ function copy_masked(value, parents, budget)
     if (typeof value === 'string') {
         const text = mask_text(value);
         budget.chars -= text.length;
-        return text.length > MAX_BODY ? `${text.slice(0, MAX_BODY)}…` : text;
+        return (text.length > MAX_BODY) ? `${text.slice(0, MAX_BODY)}…` : text;
     }
-    if (!value || typeof value !== 'object') {
+    if (!value || (typeof value !== 'object')) {
         return value;
     }
     if (parents.includes(value)) {
         return '[Circular]';
     }
     const inside = [...parents, value];
+
     // The blanks, one character at least, and the end of the line
     const line = 4*inside.length + 2;
     if (Array.isArray(value)) {

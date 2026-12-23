@@ -342,6 +342,7 @@ describe('format_error_report', function () {
             const items = new Array(3000).fill(0);
             const names = Object.fromEntries(items.map((v, i) => [`n${i}`, v]));
             const beginnings = [items, names].map(v => JSON.stringify(v, null, 4).slice(0, 10240));
+
             // Whoever reads the last value fails
             Object.defineProperty(items, 2999, {get: fail});
             Object.defineProperty(names, 'n2999', {get: fail});
@@ -350,6 +351,7 @@ describe('format_error_report', function () {
         });
         it('should not break the report when it is nested deep', function () {
             this.timeout(2000);
+
             // 92 KB; written out with its blanks, a gigabyte
             const data = JSON.parse(`${'{"a":'.repeat(4000)}[${'0,'.repeat(34000)}0]${'}'.repeat(4000)}`);
             assert.match(report_answer({data}), /^401 Unauthorized\n\n\{\n {4}"a": \{\n {8}"a": \{\n[^]{10000,}$/);

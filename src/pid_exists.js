@@ -14,6 +14,7 @@ function pid_exists(pid)
     catch {
         return false;
     }
+
     // A zombie takes signals as well, but it has ended
     return !pid_stat(pid)?.zombie;
 }

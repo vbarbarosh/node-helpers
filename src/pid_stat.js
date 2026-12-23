@@ -18,8 +18,9 @@ function parse_stat(text)
     const ppid = Number(fields[1]);
     const pgid = Number(fields[2]);
     const threads = Number(fields[17]);
+
     // A process whose first thread alone has ended is in state Z, too
-    const zombie = state === 'Z' && threads <= 1;
+    const zombie = (state === 'Z') && (threads <= 1);
     return {state, ppid, pgid, threads, zombie};
 }
 

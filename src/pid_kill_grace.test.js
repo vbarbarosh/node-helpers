@@ -42,11 +42,12 @@ describe('pid_kill_grace', function() {
         const proc = shell_spawn([`${__dirname}/pid_kill_grace.d/ignore-sigterm.js`]);
         stream.promises.pipeline(proc.stdout, stream_lines(), stream_each(v => stdout.push(v))).catch(ignore);
         await wait_while(() => !stdout.length);
+
         // Only a process that the kernel holds, at a broken disk, survives it.
         // Here the signal does not arrive
         const {kill} = process;
         process.kill = function (pid, signal) {
-            return signal === 'SIGKILL' || kill.call(process, pid, signal);
+            return (signal === 'SIGKILL') || kill.call(process, pid, signal);
         };
         try {
             await assert.rejects(pid_kill_grace(proc.pid, {grace_timeout_ms: 50}), {message: `Process ${proc.pid} survived SIGKILL`});
