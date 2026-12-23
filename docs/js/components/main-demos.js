@@ -18,7 +18,7 @@ vue_component('main-demos', {
   }
 }`;
             const tmp = {};
-            this.items.forEach(function (item) {
+            for (const item of this.items) {
                 const [, dir_name, ...etc] = item.file.split('/');
                 const file = {name: etc.join('/'), body: item.contents};
                 tmp[dir_name] ??= {
@@ -34,7 +34,7 @@ vue_component('main-demos', {
                 tmp[dir_name].items.push(item);
                 tmp[dir_name].files_browse.push(file);
                 tmp[dir_name].files_download.push(file);
-            });
+            }
             return Vue.reactive(Object.values(tmp).sort(h.fcmpx('label')));
         },
     },

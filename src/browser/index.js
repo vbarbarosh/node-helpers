@@ -13,14 +13,14 @@ else {
     // so they are left out rather than required inside a try
     const has_axios = typeof axios !== 'undefined';
     const left_out = [];
-    require_tmp.keys().forEach(function (key) {
+    for (const key of require_tmp.keys()) {
         const [, basename] = key.match(/([^/]+)\.js$/);
         if (!has_axios && basename.startsWith('http_')) {
             left_out.push(basename);
-            return;
+            continue;
         }
         window[ns][basename] = require_tmp(key);
-    });
+    }
     if (left_out.length) {
         console.warn(`@vbarbarosh/node-helpers@${__VERSION__}: no axios on the page, left out ${left_out.join(', ')}`);
     }

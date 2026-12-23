@@ -21,7 +21,7 @@ function urlmod(url, params)
     const query = query_pos === -1 ? '' : before_hash.slice(query_pos + 1);
     const search = new URLSearchParams(query);
 
-    entries.forEach(function ([key, value]) {
+    for (const [key, value] of entries) {
         switch (value) {
         case null:
         case undefined:
@@ -37,7 +37,7 @@ function urlmod(url, params)
             search.set(key, String(value));
             break;
         }
-    });
+    }
 
     const output_query = search.toString();
     return before_query + (output_query ? `?${output_query}` : '') + hash;

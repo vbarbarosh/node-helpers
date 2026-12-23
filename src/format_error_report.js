@@ -269,7 +269,7 @@ function mask_headers(headers)
         return headers.map(mask_headers);
     }
     const out = {};
-    Object.entries(headers).forEach(function ([key, value]) {
+    for (const [key, value] of Object.entries(headers)) {
         if (SENSITIVE_HEADERS.has(String(key).toLowerCase()) || is_sensitive_query_name(String(key))) {
             out[key] = MASK;
         }
@@ -280,7 +280,7 @@ function mask_headers(headers)
         else {
             out[key] = mask_headers(value);
         }
-    });
+    }
     return out;
 }
 
