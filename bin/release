@@ -25,7 +25,7 @@ if test -n "`git status -s`"; then
 fi
 
 # Another branch may have released the next version: look before anything changes
-IFS=. read major minor patch <<< `node -p 'require("./package.json").version'`
+IFS=. read major minor patch <<< "`node -p 'require("./package.json").version'`"
 case "$1" in
 major)
     next=v$((major + 1)).0.0
