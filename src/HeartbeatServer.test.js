@@ -372,6 +372,10 @@ describe('HeartbeatServer', function () {
             await server.dispose();
         }
     });
+    it('should take its interval from a text', async function () {
+        const server = new HeartbeatServer('50');
+        await assert.rejects(server.promise(), /No heartbeat for the last 50ms/);
+    });
     it('should not send any heartbeat signals after rejection', async function () {
         const server = new HeartbeatServer(50);
         try {

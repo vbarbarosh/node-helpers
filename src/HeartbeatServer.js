@@ -28,7 +28,7 @@ class HeartbeatServer extends EventEmitter
 
     constructor(interval_ms = 5000) {
         super();
-        this.#interval_ms = interval_ms;
+        this.#interval_ms = Number(interval_ms); // a text would be appended to the time
         this.#init();
     }
 

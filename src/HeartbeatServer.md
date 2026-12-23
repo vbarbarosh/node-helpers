@@ -1,8 +1,8 @@
 Watchdog for worker processes. Listens on a unix domain socket and expects
 regular pings (see `ping_socket`); the internal promise rejects when no valid
-ping arrives within `interval_ms` (default 5000). Only the lack of a valid
-PING within the interval is fatal — everything else (client errors, floods)
-merely emits a `warning` event.
+ping arrives within `interval_ms` (default 5000, may be a text such as
+`'5000'`). Only the lack of a valid PING within the interval is fatal —
+everything else (client errors, floods) merely emits a `warning` event.
 
 **Socket:** placed on `/dev/shm` when available (tmpfs, avoids slow disks),
 otherwise `os.tmpdir()`, in a directory of its own with mode `0700`; the

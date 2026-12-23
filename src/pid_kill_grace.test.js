@@ -91,6 +91,14 @@ describe('pid_kill_grace', function () {
         assert(logs.some(v => v.match(/SIGTERM grace period expired for process \d+; sending SIGKILL/)));
     });
 
+    it('should take the grace period from a text', async function () {
+        const logs = [];
+        const proc = shell_spawn(['sh', '-c', 'trap "" TERM; echo ready; exec sleep 1']);
+        await events.once(proc.stdout, 'data');
+        await pid_kill_grace(proc.pid, {grace_timeout_ms: '50', log: v => logs.push(v)});
+        assert.match(logs.join('\n'), /sending SIGKILL/);
+    });
+
     it('Child ignores SIGTERM for 10ms, but dies naturally before the grace loop ends', async function () {
         this.timeout(20000);
         const logs = [];

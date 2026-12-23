@@ -3,8 +3,8 @@ Terminates a whole process group gracefully: sends `SIGTERM` to the group
 period expires, then sends `SIGKILL` and waits up to 200ms more for the kernel
 to deliver it. A group id equals the pid of the group leader.
 
-- Options: `grace_timeout_ms` (default `5000`) and `log` (progress callback,
-  default no-op).
+- Options: `grace_timeout_ms` (default `5000`, may be a text such as `'5000'`)
+  and `log` (progress callback, default no-op).
 - Throws `TypeError` before sending anything when `pgid` is not an integer
   greater than `1` (`0` would signal the caller's own group, `1` every
   process the user may signal via `kill(-1, ...)`).

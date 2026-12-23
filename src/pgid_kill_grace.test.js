@@ -49,6 +49,14 @@ describe('pgid_kill_grace', function () {
         }
     });
 
+    it('should take the grace period from a text', async function () {
+        const logs = [];
+        const proc = shell_spawn(['sh', '-c', 'trap "" TERM; echo ready; exec sleep 1'], {detached: true});
+        await events.once(proc.stdout, 'data');
+        await pgid_kill_grace(proc.pid, {grace_timeout_ms: '50', log: v => logs.push(v)});
+        assert.match(logs.join('\n'), /sending SIGKILL/);
+    });
+
     // handling errors and edge cases
 
     it('should throw "Failed to send SIGTERM to process group 123"', async function () {

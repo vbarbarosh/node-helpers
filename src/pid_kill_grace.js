@@ -19,7 +19,7 @@ async function pid_kill_grace(pid, {grace_timeout_ms = 5000, log = ignore} = {})
         throw new Error(`Failed to send SIGTERM to process ${pid}: ${error.message}`, {cause: error});
     }
 
-    const end = Date.now() + grace_timeout_ms;
+    const end = Date.now() + Number(grace_timeout_ms); // a text would be appended
     while (true) {
         if (!pid_exists(pid)) {
             return;
