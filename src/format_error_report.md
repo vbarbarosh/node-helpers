@@ -80,8 +80,9 @@ The rest of the URL is reported verbatim.
 **Response body:** in a JSON body the value of every secret-looking name is
 masked, and so are the headers listed above, which some servers send back;
 `code`, in any spelling, is not: there it says what went wrong. A secret inside
-a text (`{"message": "token abc is invalid"}`) stays. However large or deep a
-body is, no more of it is looked at than the report has room for.
+a text (`{"message": "token abc is invalid"}`) stays. However many values a
+body has, and however deep they lie, no more of them is looked at than the
+report has room for; a single text is masked whole before it is cut.
 
 **Not masked:** a secret carried in the path of a URL (a bot token, a
 webhook address), and a response body that Axios did not parse as JSON, a text

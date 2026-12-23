@@ -222,13 +222,13 @@ function fm_answer(response)
  */
 function fm_body(data)
 {
-    if (is_parsed_json(data)) {
-        return JSON.stringify(mask_parsed_json(data), null, 4);
-    }
-    if (typeof data?.pipe === 'function') {
-        return 'n/a (a stream)';
-    }
     try {
+        if (is_parsed_json(data)) {
+            return JSON.stringify(mask_parsed_json(data), null, 4) ?? '';
+        }
+        if (typeof data?.pipe === 'function') {
+            return 'n/a (a stream)';
+        }
         return String(data ?? '');
     }
     catch (error) {
@@ -256,6 +256,9 @@ function is_parsed_json(data)
  */
 function mask_headers(headers)
 {
+    if (typeof headers === 'function') {
+        return undefined; // as in copy_masked
+    }
     if (!headers || typeof headers !== 'object') {
         return headers;
     }
@@ -377,6 +380,11 @@ function copy_masked(value, parents, budget)
         const text = mask_text(value);
         budget.chars -= text.length;
         return (text.length > MAX_BODY) ? `${text.slice(0, MAX_BODY)}…` : text;
+    }
+    if (typeof value === 'function') {
+        // JSON has no functions, and a `toJSON` in the copy would be called once
+        // more: it may write the object as it was, with its secrets
+        return undefined;
     }
     if (!value || (typeof value !== 'object')) {
         return value;

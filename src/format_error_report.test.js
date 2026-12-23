@@ -1,6 +1,7 @@
 const assert = require('assert');
 const axios = require('axios');
 const format_error_report = require('./format_error_report');
+const ignore = require('./ignore');
 const stream = require('stream');
 
 describe('format_error_report', function () {
@@ -78,6 +79,15 @@ describe('format_error_report', function () {
         assert.ok(!/TOP_SECRET/.test(out), out);
         assert.ok(out.includes('"Authorization": "***"'), out);
         assert.ok(out.includes('"Accept": "*/*"'), out);
+    });
+    it('should mask headers that say themselves how they are written as JSON', function () {
+        const headers = {Authorization: 'Bearer SECRET', Accept: 'text/plain'};
+        headers.toJSON = function () {
+            return {...headers};
+        };
+        const report = format_error_report({message: 'failed', config: {method: 'get', url: '/x', headers}, stack: 'stack'});
+        assert.ok(!/SECRET/.test(report), report);
+        assert.ok(report.includes('"Accept": "text/plain"'), report);
     });
     it('should mask URL userinfo and sensitive query parameters', function () {
         const url = 'https://user:PASS_SECRET@example.invalid/p?token=T_SECRET&client_id=42&X-Api-Key=K_SECRET&access_token=A_SECRET&password=P_SECRET&sig=S_SECRET&auth=AU_SECRET&page=2#frag';
@@ -382,6 +392,23 @@ describe('format_error_report', function () {
             const data = Object.assign(Object.create(null), {error: 'expired'});
             assert.strictEqual(report_answer({data}), '401 Unauthorized\n\n{\n    "error": "expired"\n}');
             assert.strictEqual(report_answer({data: Object.create(data)}), '401 Unauthorized\n\nn/a (Cannot convert object to primitive value)');
+        });
+        it('should have its secrets masked when it says itself how it is written as JSON', function () {
+            const data = {error: 'expired', token: 'SECRET'};
+            data.toJSON = function () {
+                return {...data};
+            };
+            assert.strictEqual(report_answer({data}), '401 Unauthorized\n\n{\n    "error": "expired",\n    "token": "***"\n}');
+            assert.deepStrictEqual(report_json(data).value, {error: 'expired', token: '***'});
+        });
+        it('should not break the report when it cannot be written as JSON or as text', function () {
+            const closed = {
+                get pipe() {
+                    throw new Error('No access');
+                },
+            };
+            assert.strictEqual(report_answer({data: {toJSON: ignore}}), '401 Unauthorized\n\nn/a');
+            assert.strictEqual(report_answer({data: Object.create(closed)}), '401 Unauthorized\n\nn/a (No access)');
         });
     });
 });
