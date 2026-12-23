@@ -15,10 +15,6 @@ for (const listing of [fs_list, fs_ls, fs_find, fs_list_deep, fs_lsr]) {
     const is_deep = ![fs_list, fs_ls].includes(listing);
 
     describe(`${listing.name}: a folder that changes, and what may not be read`, function () {
-        afterEach(function () {
-            Object.assign(fs.promises, {lstat, readdir});
-        });
-
         it('should leave out a file that is removed before it is examined', async function () {
             await with_files(['a.txt', 'gone.txt', 'z.txt'], async function (d) {
                 fs.promises.lstat = async function (path, ...args) {
@@ -165,6 +161,12 @@ async function with_files(names, fn)
             fs.mkdirSync(fs_path_dirname(file), {recursive: true});
             fs.writeFileSync(file, name);
         }
-        await fn(dir);
+        try {
+            await fn(dir);
+        }
+        finally {
+            // Before the folder is removed: that reads it as well
+            Object.assign(fs.promises, {lstat, readdir});
+        }
     });
 }
