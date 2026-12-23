@@ -65,6 +65,17 @@ describe('fcmp_default', function () {
         assert.strictEqual(fcmp_default(invalid_date, invalid_date), 0);
         assert.strictEqual(fcmp_default(invalid_date, new Date(NaN)), 0);
     });
+    it('should take an object for missing by the value a comparison sees', function () {
+        const objects = [
+            {[Symbol.toPrimitive]: v => (v === 'number') ? NaN : 'text'},
+            {valueOf: () => undefined},
+        ];
+        for (const object of objects) {
+            assert.strictEqual(fcmp_default(object, undefined), 0);
+            assert.strictEqual(fcmp_default(object, object), 0);
+            assert.strictEqual(fcmp_default(object, 1), 1);
+        }
+    });
     it('should put a value that refuses to be compared before a missing one', function () {
         const value = {
             valueOf: function () {
@@ -73,6 +84,24 @@ describe('fcmp_default', function () {
         };
         assert.strictEqual(fcmp_default(value, undefined), -1);
         assert.strictEqual(fcmp_default(undefined, value), 1);
+    });
+    it('should ask an object for its number once, and never for its text', function () {
+        let numbers = 0;
+        let texts = 0;
+
+        // As with an array or a Buffer, whose value is the object itself
+        const value = {
+            valueOf: function () {
+                numbers++;
+                return this;
+            },
+            toString: function () {
+                texts++;
+                return 'text';
+            },
+        };
+        assert.strictEqual(fcmp_default(value, undefined), -1);
+        assert.deepStrictEqual({numbers, texts}, {numbers: 1, texts: 0});
     });
     it('should put a text after the numbers, wherever it stands', function () {
         for (const text of ['n/a', '-', 'file2', '1,5']) {

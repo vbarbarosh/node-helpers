@@ -56,7 +56,10 @@ function is_missing(value)
         return Number.isNaN(value);
     }
     try {
-        return !(value <= value); // its value is NaN
+        // Asked for its number once: `value <= value` would turn an array or a
+        // Buffer into text, twice, in every comparison of a sort
+        const number = value[Symbol.toPrimitive] ? value[Symbol.toPrimitive]('number') : value.valueOf();
+        return (number === undefined) || Number.isNaN(number);
     }
     catch {
         return false; // it has a value, and refuses to be compared by it

@@ -239,4 +239,19 @@ describe('fcmpx', function () {
             });
         });
     });
+    it('should not turn a key into text for a comparator of the caller', function () {
+        let texts = 0;
+
+        const rows = [3, 1, 2].map(v => ({key: make_key(v)}));
+        rows.sort(fcmpx({read: 'key', fcmp: (a, b) => a.size - b.size}));
+        assert.deepStrictEqual(rows.map(v => v.key.size), [1, 2, 3]);
+        assert.strictEqual(texts, 0);
+        function make_key(size) {
+            return {size, toString: count_text};
+        }
+        function count_text() {
+            texts++;
+            return 'text';
+        }
+    });
 });
