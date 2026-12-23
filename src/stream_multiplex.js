@@ -50,13 +50,17 @@ function stream_multiplex(...streams)
         },
         final: async function (callback) {
             let done = 0;
-            streams.forEach(function (stream) {
-                stream.end(function (error) {
+            streams.forEach(function (s) {
+                // `stream.compose` says 'finish' before it gives the error of its
+                // last stream, and a clean-up may fail after 'finish' too
+                stream.finished(s, {readable: false}, function (error) {
+                    error = error ?? s.errored;
                     if (++done === streams.length || error) {
                         callback(error);
                         callback = ignore;
                     }
                 });
+                s.end();
             });
         },
     });

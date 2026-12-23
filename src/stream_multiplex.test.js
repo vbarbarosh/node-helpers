@@ -35,6 +35,29 @@ describe('stream_multiplex', function () {
         assert.deepStrictEqual(ws1.events.map(v => v.name), ['error', 'close']);
         assert.deepStrictEqual(ws2.events.map(v => v.name), ['error', 'close']);
     });
+    describe('a stream that fails when all is written', function () {
+        const error = new Error('boom');
+        const items = [
+            {name: 'at its end', options: {final: v => setTimeout(v, 5, error)}},
+            {name: 'at its last write', options: {write: (item, enc, next) => setTimeout(next, 5, error)}},
+            {name: 'at its clean-up', options: {destroy: (e, next) => setTimeout(next, 5, error)}},
+        ];
+        for (const {name, options} of items) {
+            it(`should fail the pipeline [${name}]`, async function () {
+                const ws = stream_multiplex(stream_debug(), stream_failing(options));
+                await assert.rejects(stream.promises.pipeline(stream.Readable.from([1]), ws), error);
+            });
+            it(`should fail the pipeline, inside a composed stream too [${name}]`, async function () {
+                const composed = stream.compose(new stream.PassThrough({objectMode: true}), stream_failing(options));
+                const ws = stream_multiplex(composed, stream_debug());
+                await assert.rejects(stream.promises.pipeline(stream.Readable.from([1]), ws), error);
+            });
+        }
+    });
+    it('should not wait for a target to be read', async function () {
+        const rs = stream.Readable.from([1]);
+        await stream.promises.pipeline(rs, stream_multiplex(stream_debug(), new stream.PassThrough({objectMode: true})));
+    });
     it('should emit an error when destroyed with one', async function () {
         const error = new Error('boom');
         const events = [];
@@ -95,6 +118,15 @@ function stream_fail_at(at)
                 next();
             }
         },
+    });
+}
+
+function stream_failing(options)
+{
+    return new stream.Writable({
+        objectMode: true,
+        write: (item, enc, next) => next(),
+        ...options,
     });
 }
 
