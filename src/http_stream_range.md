@@ -1,7 +1,8 @@
 Express/Node request handler that streams a file from disk, honoring a single
 HTTP `Range` header (parsed with `http_range_parse`; see its doc for supported
 forms and clamping). `Content-Type` comes from `mime-types` lookup on the file
-name.
+name. A name it does not know, or one without an extension, gives
+`application/octet-stream`: a browser saves such a file and does not open it.
 
 ## Signature
 

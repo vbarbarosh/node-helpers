@@ -103,6 +103,24 @@ describe('http_stream_range', function () {
             await new Promise(resolve => server2.close(resolve));
         }
     });
+    it('should send application/octet-stream for a name of an unknown type', async function () {
+        const app = express();
+        app.get('/:name', (req, res) => http_stream_range(req, res, fs_path_resolve(dir, req.params.name)));
+        const server2 = app.listen(0);
+        try {
+            for (const name of ['a.unknown', 'README']) {
+                fs.writeFileSync(fs_path_resolve(dir, name), '<script>alert(1)</script>');
+                const url = `http://127.0.0.1:${server2.address().port}/${name}`;
+                const get = await axios.get(url);
+                const head = await axios.head(url);
+                assert.strictEqual(get.headers['content-type'], 'application/octet-stream');
+                assert.strictEqual(head.headers['content-type'], 'application/octet-stream');
+            }
+        }
+        finally {
+            await new Promise(resolve => server2.close(resolve));
+        }
+    });
     it('should advertise Accept-Ranges on GET and HEAD', async function () {
         const get = await axios.get(`${base}/file`, {responseType: 'arraybuffer'});
         const head = await axios.head(`${base}/file`);

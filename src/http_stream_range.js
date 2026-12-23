@@ -25,7 +25,9 @@ async function http_stream_range(req, res, file)
     // req.log(`[http_stream_range_begin] ${JSON.stringify(req.headers)}`);
 
     const total = await fs_size(file);
-    const mime = mime_types.lookup(file);
+
+    // Without a valid type a browser guesses, and runs a file with a script in it as a page
+    const mime = mime_types.lookup(file) || 'application/octet-stream';
 
     if (req.method === 'HEAD') {
         res.header('Accept-Ranges', 'bytes');
