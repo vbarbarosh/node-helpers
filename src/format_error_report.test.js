@@ -212,11 +212,16 @@ describe('format_error_report', function () {
     });
     it('should mask each text of JSON in a value, whatever the other texts hold', function () {
         const deep = `https://a.example/?u=${encodeURIComponent(`https://b.example/?next=${encodeURIComponent('/home?t=10:30')}`)}`;
+        const inside = `/cb?state=${encodeURIComponent('{"password":"SECRET"}')}`;
         const items = [
             [{returnTo: '/cb?token=SECRET', origin: deep}, {returnTo: '/cb?token=***', origin: deep}],
             [{returnTo: '/cb?token=SECRET', password: 'x'}, {returnTo: '/cb?token=***', password: '***'}],
             [['/cb?token=SECRET', 'https://a.example/?sig=SECRET&w=1'], ['/cb?token=***', 'https://a.example/?sig=***&w=1']],
-            [['https://u:SE CRET@a.example/', 'see /cb?token=SECRET now'], ['https://***@a.example/', 'see /cb?token=*** now']],
+            [['https://u:SE CRET@a.example/', 'see /cb?token=SEC RET'], ['https://***@a.example/', 'see /cb?token=***']],
+            [{Cookie: 'theme=dark; token=SECRET'}, {Cookie: 'theme=dark; token=***'}],
+            [{dsn: 'Server=db; User Id=sa; Password=SECRET; Encrypt=yes'}, {dsn: 'Server=db; User Id=sa; Password=***; Encrypt=yes'}],
+            [{q: 'page=2 & token=SECRET'}, {q: 'page=2 & token=***'}],
+            [[`see ${inside} now`], [`see ${inside.replace('SECRET', '***')} now`]],
         ];
         for (const [state, expected] of items) {
             const link = `https://idp.example/authorize?client_id=app&state=${encodeURIComponent(JSON.stringify(state))}`;

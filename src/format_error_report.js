@@ -388,15 +388,16 @@ function mask_links(value, depth)
 
 /**
  * Each text of the JSON as an address: `mask_text` finds only links, and a path
- * with a query, `/cb?token=abc`, is none. A text that begins with one is taken
- * as a whole; in any other a blank ends it.
+ * with a query, `/cb?token=abc`, is none. Among other words a blank ends it, yet
+ * a name may follow one, `theme=dark; token=abc`: so first word by word, and then
+ * the text as a whole.
  */
 function mask_json_texts(json, depth)
 {
     return json.replace(/"[^"\\]*(?:\\.[^"\\]*)*"/g, function (written) {
         const text = JSON.parse(written);
-        const is_address = /^\S*(?:\/\/|[?#])/.test(text);
-        const masked = is_address ? mask_url(text, depth) : text.replace(/\S+/g, v => mask_url(v, depth));
+        const words = text.replace(/\S+/g, v => mask_url(v, depth));
+        const masked = mask_url(words, depth);
         return (masked === text) ? written : JSON.stringify(masked);
     });
 }
