@@ -77,6 +77,14 @@ describe('http_put_file', function () {
                     response.writeHead(204);
                     response.end();
                     break;
+                case '/kept':
+                    // Node keeps the connection for a second less
+                    response.writeHead(200, {'Keep-Alive': 'timeout=2'});
+                    response.end();
+                    break;
+                case '/late':
+                    setTimeout(() => response.end('late'), 1300);
+                    break;
                 default:
                     response.writeHead(404, 'Not Found');
                     response.end('no such route');
@@ -135,6 +143,17 @@ describe('http_put_file', function () {
         finally {
             globalAgent.options.timeout = timeout;
         }
+    });
+    it('should wait for the whole timeout on a connection kept from before', async function () {
+        const {timeout} = http.globalAgent.options;
+        await fs_tempdir(async function (d) {
+            const file = fs_path_join(d, 'file.txt');
+            await fs.promises.writeFile(file, 'hello');
+            const {request} = await http_put_file(`${base}/kept`, file, {timeout});
+            const next = await http_put_file(`${base}/late`, file, {timeout});
+            assert.strictEqual(next.request.socket, request.socket);
+            assert.strictEqual(next.data.toString('utf8'), 'late');
+        });
     });
     it('should throw on 404 and include the response body', async function () {
         await fs_tempdir(async function (d) {

@@ -86,7 +86,9 @@ function send(url, file, handle, total, options)
         // Node only tells that nothing has moved for so long, and goes on waiting.
         // It tells it without a `timeout` too: its agents have one of 5 seconds
         if (options.timeout !== undefined) {
-            request.on('timeout', function () {
+            // Set once more: Node takes a `timeout` like its agent's own for set
+            // already, and a connection kept from before may have less
+            request.setTimeout(options.timeout, function () {
                 const error = new Error(`timeout of ${options.timeout}ms exceeded`);
                 error.code = 'ECONNABORTED'; // as axios has it
                 reject(error);
