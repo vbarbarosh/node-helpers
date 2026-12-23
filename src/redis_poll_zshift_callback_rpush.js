@@ -1,5 +1,6 @@
 /* eslint-disable no-unused-vars -- destructured option lists document the full options contract */
 const Promise = require('bluebird');
+const ignore = require('./ignore');
 const random_int = require('./random_int');
 const redis_rpush = require('./redis_rpush');
 const redis_zshift = require('./redis_zshift');
@@ -138,7 +139,9 @@ async function worker(log, message, options)
 
     async function user_friendly_status(value) {
         log(`[${log_worker_user_friendly_status}] ${value}`);
-        await redis_rpush(redis, redis_output_queue, JSON.stringify({uid, version, type: 'user_friendly_status', time: new Date().toJSON(), value}));
+
+        // A status lost with a dropped connection must not end the job
+        await redis_rpush(redis, redis_output_queue, JSON.stringify({uid, version, type: 'user_friendly_status', time: new Date().toJSON(), value})).catch(ignore);
     }
 }
 

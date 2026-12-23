@@ -11,6 +11,7 @@ at most 86400 iterations.
   `user_friendly_status(value)` still rpushes
   `{uid, version, type: 'user_friendly_status', value}` JSON directly to
   `options.redis`/`options.redis_output_queue`, starting with `'Started...'`.
+  A status that cannot be pushed is lost, and the job goes on.
 - `options.log` must provide `spawn()`; the many `log_waiter_*`/`log_worker_*`
   options are the tag names used in log lines.
 

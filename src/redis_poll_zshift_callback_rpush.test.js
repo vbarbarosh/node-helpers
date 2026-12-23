@@ -23,6 +23,29 @@ describe('redis_poll_zshift_callback_rpush', function () {
         assert.deepStrictEqual(redis.pushed.map(v => v.type), ['user_friendly_status', 'resolve']);
         assert.deepStrictEqual(redis.pushed[1].value, 'ok');
     });
+    it('should finish a job whose status messages are lost', async function () {
+        const valid = {uid: 'u1', expires_at: new Date(Date.now() + 60*1000).toJSON()};
+        const redis = make_fake_redis([JSON.stringify(valid)]);
+        const {rPush} = redis;
+        redis.rPush = async function (queue, value) {
+            if (JSON.parse(value).type === 'user_friendly_status') {
+                throw new Error('Socket closed unexpectedly');
+            }
+            return rPush(queue, value);
+        };
+
+        await assert.rejects(redis_poll_zshift_callback_rpush({
+            ...make_options(),
+            log: make_log(),
+            redis,
+            callback: async function ({user_friendly_status}) {
+                await user_friendly_status('1 of 2');
+                return 'ok';
+            },
+        }), /STOP/);
+
+        assert.deepStrictEqual(redis.pushed.map(v => `${v.type} ${v.value}`), ['resolve ok']);
+    });
 });
 
 // redis@4-style client backed by an array of entries; exec() throws STOP

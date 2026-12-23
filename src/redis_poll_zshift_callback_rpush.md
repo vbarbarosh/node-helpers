@@ -12,7 +12,7 @@ sleeps a random 500–1500ms; the loop runs at most 86400 iterations.
 - `user_friendly_status(value)` rpushes `{uid, version, type:
   'user_friendly_status', value}` to the output queue; a generic
   `'Started...'` status is always pushed first so the consumer starts
-  refreshing.
+  refreshing. A status that cannot be pushed is lost, and the job goes on.
 - `options.log` must provide `spawn()`; the `log_waiter_*`/`log_worker_*`
   options are the tag names used in log lines. Queue access goes through
   `redis_zshift`/`redis_rpush`, so any redis client from redis@1 to redis@6
