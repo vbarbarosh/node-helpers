@@ -1,6 +1,13 @@
 const assert = require('assert');
 const fcmpx = require('./fcmpx');
 
+// As moment and dayjs have it: no Date, and its value is NaN
+const invalid_date = {
+    valueOf: function () {
+        return NaN;
+    },
+};
+
 const users = [
     {id: 'fred|48|100', user: {name: 'fred', age: 48, balance: 100}},
     {id: 'barney|36|-200', user: {name: 'barney', age: 36, balance: -200}},
@@ -150,6 +157,13 @@ const tests = [
             {read: 'rate', fcmp: (a, b) => b - a},
         ],
         expected: ['c', 'b', 'a', 'none', 'nan', 'null'],
+    },
+    {
+        description: 'missing: an invalid date of a date library, no Date, and the next key orders these',
+        items: [{id: 'b', at: invalid_date}, {id: 'x', at: 1}, {id: 'c', at: invalid_date}, {id: 'y', at: 2}, {id: 'a', at: invalid_date}],
+        extract: v => v.id,
+        expressions: ['-at,id', ['-at', 'id']],
+        expected: ['y', 'x', 'a', 'b', 'c'],
     },
     {
         description: 'the item itself: missing values at the bottom',

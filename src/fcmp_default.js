@@ -35,10 +35,15 @@ function fcmp_default(a, b)
     if (Number.isNaN(Number(b))) {
         return -1;
     }
-    return 0;
+
+    // Nor are 2n and '1.5': there is no BigInt for such a text
+    if (typeof a === 'bigint') {
+        return fcmp_default(a, Number(b));
+    }
+    return fcmp_default(Number(a), b);
 }
 
-// undefined, null, NaN, an invalid date
+// undefined, null, NaN, and an invalid date, be it a Date or one of a date library
 function is_missing(value)
 {
     if (value === undefined || value === null) {
@@ -47,7 +52,15 @@ function is_missing(value)
     if (value instanceof Date) {
         return Number.isNaN(value.getTime());
     }
-    return Number.isNaN(value);
+    if (typeof value !== 'object') {
+        return Number.isNaN(value);
+    }
+    try {
+        return !(value <= value); // its value is NaN
+    }
+    catch {
+        return false; // it has a value, and refuses to be compared by it
+    }
 }
 
 module.exports = fcmp_default;

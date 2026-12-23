@@ -116,16 +116,11 @@ function fcmp_wrapper(fcmp)
     };
 }
 
-// NaN and an invalid date have no place among the others either
+// NaN and an invalid date have no place among the others either: missing is what
+// fcmp_default takes for it
 function is_missing(value)
 {
-    if (value === MISSING) {
-        return true;
-    }
-    if (value instanceof Date) {
-        return Number.isNaN(value.getTime());
-    }
-    return Number.isNaN(value);
+    return (value === MISSING) || (fcmp_default(value, undefined) === 0);
 }
 
 module.exports = fcmpx;

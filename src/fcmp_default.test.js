@@ -1,5 +1,6 @@
 const assert = require('assert');
 const fcmp_default = require('./fcmp_default');
+const {inspect} = require('util');
 
 const items = [
     // [a, b, expected sign]
@@ -19,6 +20,13 @@ const items = [
     ['README.md', 'package.json', -1], // non-digit chunks keep code-unit order: uppercase first
     ['9'.repeat(30), '1' + '0'.repeat(30), -1], // digit runs beyond Number.MAX_SAFE_INTEGER
 ];
+
+// As moment and dayjs have it: no Date, and its value is NaN
+const invalid_date = {
+    valueOf: function () {
+        return NaN;
+    },
+};
 
 describe('fcmp_default', function () {
     items.forEach(function ([a, b, expected]) {
@@ -43,7 +51,7 @@ describe('fcmp_default', function () {
         assert.deepStrictEqual(['a10', 'a2', 'A20', 'A3'].sort(fcmp_default), ['A3', 'A20', 'a2', 'a10']);
     });
     it('should put a missing value last, wherever it stands', function () {
-        for (const missing of [undefined, null, NaN, new Date(NaN)]) {
+        for (const missing of [undefined, null, NaN, new Date(NaN), invalid_date, new Number(NaN)]) {
             for (const [a, b] of [[-1, 1], ['a', 'b'], [new Date(1), new Date(2)], [1n, 2n]]) {
                 for (const values of permutations(a, b, missing)) {
                     // In objects: sort() itself puts a bare undefined last
@@ -54,6 +62,17 @@ describe('fcmp_default', function () {
         }
         assert.strictEqual(fcmp_default(undefined, null), 0);
         assert.strictEqual(fcmp_default(NaN, NaN), 0);
+        assert.strictEqual(fcmp_default(invalid_date, invalid_date), 0);
+        assert.strictEqual(fcmp_default(invalid_date, new Date(NaN)), 0);
+    });
+    it('should put a value that refuses to be compared before a missing one', function () {
+        const value = {
+            valueOf: function () {
+                throw new TypeError('Do not use valueOf');
+            },
+        };
+        assert.strictEqual(fcmp_default(value, undefined), -1);
+        assert.strictEqual(fcmp_default(undefined, value), 1);
     });
     it('should put a text after the numbers, wherever it stands', function () {
         for (const text of ['n/a', '-', 'file2', '1,5']) {
@@ -69,21 +88,38 @@ describe('fcmp_default', function () {
             assert.deepStrictEqual(values.sort(fcmp_default), [8, '9', 10]);
         }
         assert.strictEqual(fcmp_default(1, '1'), 0);
+
+        // < and > say nothing about a BigInt and a text that is no whole number
+        for (const text of ['1.5', '15e-1', ' 1.5 ']) {
+            for (const values of permutations(1n, text, 2n)) {
+                assert.deepStrictEqual(values.sort(fcmp_default), [1n, text, 2n]);
+            }
+        }
+        assert.deepStrictEqual([3n, '1e3', 1001n, 'Infinity', 999n].sort(fcmp_default), [3n, 999n, '1e3', 1001n, 'Infinity']);
+        assert.strictEqual(fcmp_default(2n, '2.0'), 0);
     });
     it('should be an order: no two or three values contradict each other', function () {
-        const values = [-1, 0, 1.5, 2n, true, new Date(5), Infinity, 'n/a', '-', 'file2', 'file10', {}, undefined, null, NaN];
-        for (const a of values) {
-            for (const b of values) {
-                assert.strictEqual(Math.sign(fcmp_default(a, b)) + Math.sign(fcmp_default(b, a)), 0, `${a}, ${b}`);
-                for (const c of values) {
-                    if (fcmp_default(a, b) <= 0 && fcmp_default(b, c) <= 0) {
-                        assert.ok(fcmp_default(a, c) <= 0, `${a}, ${b}, ${c}`);
-                    }
+        const missing = [undefined, null, NaN, new Date(NaN), invalid_date, new Number(NaN)];
+        assert_order([-1, 0, 1.5, 2n, true, new Date(5), Infinity, 'n/a', '-', 'file2', 'file10', {}, ...missing]);
+
+        // Texts that are numbers have a list of their own, see fcmp_default.md
+        assert_order([-1, 0, 1n, 1.25, '1.5', 2, 3n, 999n, '1e3', 1001n, Infinity, ...missing]);
+    });
+});
+
+function assert_order(values)
+{
+    for (const a of values) {
+        for (const b of values) {
+            assert.strictEqual(Math.sign(fcmp_default(a, b)) + Math.sign(fcmp_default(b, a)), 0, inspect([a, b]));
+            for (const c of values) {
+                if ((fcmp_default(a, b) <= 0) && (fcmp_default(b, c) <= 0)) {
+                    assert.ok(fcmp_default(a, c) <= 0, inspect([a, b, c]));
                 }
             }
         }
-    });
-});
+    }
+}
 
 function fcmp_v(a, b)
 {
