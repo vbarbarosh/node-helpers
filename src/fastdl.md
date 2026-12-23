@@ -8,6 +8,9 @@ flushed, closed, and atomically renamed over `file`. A failed request, exhausted
 retry, size mismatch, or write error removes the temporary file and preserves
 an existing destination.
 
+A range that fails is asked for twice more. When that fails too, the call
+rejects at once: the other downloads are cut off, and nothing more is asked.
+
 `read_stream_with_range(first, last)` resolves with a readable stream of the
 bytes `first` to `last`, both included, that carries `content_range`
 (`{first, last, total}`). The first call asks for bytes `0` to `1,048,576`

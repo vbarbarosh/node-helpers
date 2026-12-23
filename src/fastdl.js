@@ -66,6 +66,7 @@ async function download({file, read_stream_with_range, concurrency, user_friendl
     let next_first = 0;
     let total_written = 0;
     let rs0_used = false;
+    let is_failed = false;
 
     let timer = null;
     function tick() {
@@ -88,6 +89,7 @@ async function download({file, read_stream_with_range, concurrency, user_friendl
         await parallel({concurrency, spawn});
     }
     catch (error) {
+        is_failed = true;
         active_streams.forEach(v => v.destroy(error));
         await Promise.all([...writers].map(v => v.catch(ignore)));
         throw error;
@@ -109,18 +111,21 @@ async function download({file, read_stream_with_range, concurrency, user_friendl
         const last = Math.min(total - 1, first + (first === 0 ? rs0.content_range.last : chunk_size));
         next_first = last + 1;
         connections++;
-        const writer = Promise.resolve(run()).catch(run).catch(run).finally(function () {
+        return Promise.resolve(run()).catch(run).catch(run).finally(function () {
             connections--;
-            writers.delete(writer);
         });
-        writers.add(writer);
-        return writer;
         async function run() {
-            if (first > last) {
+            // Once a range has failed for good, nothing more is asked
+            if ((first > last) || is_failed) {
                 return;
             }
             const rs = (first === 0 && !rs0_used) ? rs0 : await read_stream_with_range(first, last);
             rs0_used = rs0_used || (rs === rs0);
+            if (is_failed) {
+                rs.once('error', ignore);
+                rs.destroy();
+                return;
+            }
             if (rs.content_range.total !== total) {
                 rs.once('error', ignore);
                 rs.destroy();
@@ -142,8 +147,10 @@ async function download({file, read_stream_with_range, concurrency, user_friendl
             });
             active_streams.add(rs);
             active_streams.add(ws);
+            const writer = stream.promises.pipeline(rs, acc, ws);
+            writers.add(writer);
             try {
-                await stream.promises.pipeline(rs, acc, ws);
+                await writer;
             }
             catch (error) {
                 // Counted bytes may not have reached the disk; retry rewrites the chunk from its start
@@ -152,6 +159,7 @@ async function download({file, read_stream_with_range, concurrency, user_friendl
                 throw error;
             }
             finally {
+                writers.delete(writer);
                 active_streams.delete(rs);
                 active_streams.delete(ws);
             }

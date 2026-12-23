@@ -50,6 +50,39 @@ describe('fastdl', function () {
             assert.deepStrictEqual(await fs_readdir(d), ['out.bin']);
         });
     });
+    for (const is_answered of [false, true]) {
+        it(`should stop at once when a range has failed for good [is_answered=${is_answered}]`, async function () {
+            await fs_tempdir(async function (d) {
+                const second = 1024*1024 + 1;
+                const asked = [];
+                const rs0 = new stream.Readable({read: ignore});
+                rs0.content_range = {type: 'bytes', first: 0, last: second - 1, total: content.length};
+                const late = new stream.Readable({read: () => asked.push('late')});
+                const {promise, resolve} = Promise.withResolvers();
+                if (is_answered) {
+                    rs0.once('close', () => resolve(late));
+                }
+
+                await assert.rejects(fastdl({
+                    concurrency: 3,
+                    file: fs_path_resolve(d, 'out.bin'),
+                    read_stream_with_range: async function (first) {
+                        asked.push(first);
+                        if (first === second) {
+                            throw new Error('Permission denied');
+                        }
+                        return first ? promise : rs0;
+                    },
+                    user_friendly_status: ignore,
+                }), /Permission denied/);
+
+                // Each range once, the refused one three times; the late answer is closed unread
+                assert.deepStrictEqual(asked, [0, second, 2*second, second, second]);
+                assert.deepStrictEqual([rs0.destroyed, late.destroyed], [true, is_answered]);
+                assert.deepStrictEqual(await fs_readdir(d), []);
+            });
+        });
+    }
     it('should reject with a UserFriendlyError and leave no timer when the server ignores Range', async function () {
         await fs_tempdir(async function (d) {
             const file = fs_path_resolve(d, 'out.bin');
