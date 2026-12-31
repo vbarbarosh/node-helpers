@@ -35,7 +35,7 @@ async function main()
         const found = await read_page(chrome, profile, `http://127.0.0.1:${server.address().port}/`);
         const others = [...new Set([...found.tags, ...found.requested])].filter(v => v !== expected);
         if (!found.ready) {
-            throw new Error(`docs/index.html did not finish loading in ${TIMEOUT_MS / 1000} seconds; axios.VERSION was ${JSON.stringify(found.version)}`);
+            throw new Error(`docs/index.html did not finish loading in ${TIMEOUT_MS/1000} seconds; axios.VERSION was ${JSON.stringify(found.version)}`);
         }
         if (found.version !== expected) {
             throw new Error(`docs/index.html runs Axios ${JSON.stringify(found.version)}; expected ${expected}`);
@@ -53,9 +53,12 @@ async function main()
         server.close();
         // Chrome's helper processes may still be writing while they exit:
         // retry, and never let a leftover folder decide the check
-        await fs.promises.rm(profile, {recursive: true, force: true, maxRetries: 20, retryDelay: 250}).catch(function (error) {
+        try {
+            await fs.promises.rm(profile, {recursive: true, force: true, maxRetries: 20, retryDelay: 250});
+        }
+        catch (error) {
             console.warn(`Could not remove ${profile}: ${error.message}`);
-        });
+        }
     }
 }
 
@@ -147,7 +150,7 @@ async function read_page(chrome, profile, url)
         // kill it only when it does not
         const timer = setTimeout(() => proc.kill('SIGKILL'), 5000);
         if (send) {
-            send('Browser.close').catch(function () {/* it is going away */});
+            send('Browser.close').catch(ignore); // it is going away
         }
         else {
             proc.kill('SIGKILL');

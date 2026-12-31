@@ -14,7 +14,7 @@ vue_component('main-demos', {
         demos: function () {
             const package_json = `{
   "dependencies": {
-    "@vbarbarosh/node-helpers": "^3.80.3"
+    "@vbarbarosh/node-helpers": "^3.80.4"
   }
 }`;
             const tmp = {};

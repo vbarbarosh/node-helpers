@@ -2,6 +2,7 @@
 
 const cli = require('@vbarbarosh/node-helpers/src/cli');
 const fs = require('fs');
+const lock = require('../package-lock.json');
 const path = require('path');
 
 cli(main);
