@@ -9,9 +9,9 @@ const cli = require('@vbarbarosh/node-helpers/src/cli');
 const fs = require('fs');
 const http = require('http');
 const ignore = require('@vbarbarosh/node-helpers/src/ignore');
+const lock = require('../package-lock.json');
 const os = require('os');
 const path = require('path');
-const pkg = require('../package.json');
 
 const TIMEOUT_MS = 90000;
 const CONTENT_TYPES = {
@@ -27,7 +27,7 @@ cli(main, report);
 
 async function main()
 {
-    const expected = pkg.dependencies.axios;
+    const expected = lock.packages['node_modules/axios'].version;
     const chrome = find_chrome();
     const server = await serve(path.resolve(__dirname, '../docs'));
     const profile = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'check-docs-page-'));
